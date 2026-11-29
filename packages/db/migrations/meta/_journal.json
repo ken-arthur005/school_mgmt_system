@@ -36,6 +36,20 @@
       "when": 1795847335086,
       "tag": "0004_families_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795975064350,
+      "tag": "0005_calm_sentry",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795975074562,
+      "tag": "0006_sync_and_devices_rules",
+      "breakpoints": true
     }
   ]
 }

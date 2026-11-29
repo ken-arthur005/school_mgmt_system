@@ -10,7 +10,7 @@ import {
   type SiblingAdd,
   type StudentDetail,
 } from '@school-mgmt/shared';
-import type { AuthUser } from '../../access';
+import { actorOf, type AuthUser } from '../../access';
 import { ApiError, badRequest, forbidden, notFound } from '../../plugins/errors';
 import { type PhotoLinker, photoLinks, type Services } from '../../services';
 import * as links from '../links/repo';
@@ -150,7 +150,7 @@ export async function createFamily(
   body: FamilyCreate,
 ): Promise<FamilyDetail> {
   const { schoolId } = user;
-  await withActor(services.db, { userId: user.userId }, async (tx) => {
+  await withActor(services.db, actorOf(user), async (tx) => {
     if (await repo.familyIdTaken(tx, body.id)) {
       // A retried save, unless the id belongs to someone else's school.
       if ((await repo.findFamily(tx, { schoolId, id: body.id })) !== null) return;
@@ -186,7 +186,7 @@ export async function renameFamily(
   if ((await repo.findFamily(services.db, { schoolId, id })) === null) {
     throw notFound('We could not find this family.');
   }
-  await withActor(services.db, { userId: user.userId }, (tx) =>
+  await withActor(services.db, actorOf(user), (tx) =>
     repo.renameFamily(tx, { schoolId, id, name }),
   );
   return getFamily(services, user, id);
@@ -202,7 +202,7 @@ export async function addChild(
   if ((await repo.findFamily(services.db, { schoolId, id: familyId })) === null) {
     throw notFound('We could not find this family.');
   }
-  await withActor(services.db, { userId: user.userId }, (tx) =>
+  await withActor(services.db, actorOf(user), (tx) =>
     joinFamily(tx, user, { familyId, studentIds: [body.studentId], move: body.move }),
   );
   return getFamily(services, user, familyId);
@@ -218,7 +218,7 @@ export async function removeChild(
   if ((await repo.findFamily(services.db, { schoolId, id: familyId })) === null) {
     throw notFound('We could not find this family.');
   }
-  await withActor(services.db, { userId: user.userId }, async (tx) => {
+  await withActor(services.db, actorOf(user), async (tx) => {
     const [student] = await repo.lockStudents(tx, { schoolId, ids: [studentId] });
     if (student === undefined) throw notFound('We could not find this student.');
     // Already removed (a retry) or moved elsewhere since: leave it be.
@@ -269,7 +269,7 @@ export async function addSibling(
   await studentToChange(services, user, body.siblingId, 'families.manage');
   const { schoolId } = user;
 
-  await withActor(services.db, { userId: user.userId }, async (tx) => {
+  await withActor(services.db, actorOf(user), async (tx) => {
     const found = await repo.lockStudents(tx, { schoolId, ids: [studentId, body.siblingId] });
     const student = found.find((row) => row.id === studentId);
     const sibling = found.find((row) => row.id === body.siblingId);

@@ -7,6 +7,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Checkbox, Field, FormError, Input } from '@/components/ui/field';
 import { errorMessage } from '@/lib/api';
 import { payloadResolver } from '@/lib/form-resolver';
+import { syncCopy } from '@/lib/sync/status';
 import { guardianChanges, type GuardianFormValues, guardianFormValues } from '../contact';
 import { guardianCopy as copy } from '../copy';
 import { useEditGuardian } from '../hooks';
@@ -23,7 +24,7 @@ export function EditGuardianDialog({
   namesToo: boolean;
   onClose: () => void;
 }) {
-  const save = useEditGuardian(guardian.id);
+  const save = useEditGuardian(guardian);
   const initial = guardianFormValues(guardian);
   const { register, handleSubmit, formState, control } = useForm<GuardianFormValues>({
     defaultValues: initial,
@@ -43,7 +44,8 @@ export function EditGuardianDialog({
   const submit = handleSubmit((entered) => {
     save.mutate(guardianChanges(entered, guardian), {
       onSuccess: () => {
-        toast.success(copy.saved);
+        // Saved on this device either way; sync sends it (the top bar shows when it has gone).
+        toast.success(navigator.onLine ? copy.saved : syncCopy.savedOnPhone);
         onClose();
       },
     });

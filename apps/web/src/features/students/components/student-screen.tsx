@@ -71,6 +71,7 @@ function Profile({ student }: { student: StudentDetail }) {
             action={
               mayEdit && (
                 <Button
+                  needsInternet
                   variant="secondary"
                   className="print:hidden"
                   onClick={() => {

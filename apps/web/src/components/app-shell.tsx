@@ -9,21 +9,25 @@ import {
   LogOut,
   School,
   Search,
+  Smartphone,
   UserRound,
   UsersRound,
-  WifiOff,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { SyncStatus } from '@/components/sync-status';
 import { ThemePicker } from '@/components/theme-picker';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { signOut } from '@/lib/auth/supabase';
 import { BRAND } from '@/lib/brand';
 import { useSearchText } from '@/lib/search-text';
-import { useOnline } from '@/lib/use-online';
+import { signOutAndWipe, unsentChanges } from '@/lib/session';
+import { syncCopy } from '@/lib/sync/status';
 
 type Destination =
-  | { to: '/' | '/search' | '/classes' | '/families' | '/staff' | '/profile'; params?: never }
+  | {
+      to: '/' | '/search' | '/classes' | '/families' | '/staff' | '/devices' | '/profile';
+      params?: never;
+    }
   | { to: '/classes/$classId'; params: { classId: string } };
 
 type NavItem = Destination & { label: string; icon: typeof House };
@@ -43,6 +47,7 @@ export function menuFor(me: Me): NavItem[] {
     can(me.roles, 'students.read') && { to: '/classes', label: 'Classes', icon: School },
     can(me.roles, 'families.read') && { to: '/families', label: 'Families', icon: UsersRound },
     can(me.roles, 'staff.read') && { to: '/staff', label: 'Staff', icon: Briefcase },
+    { to: '/devices', label: 'Signed-in devices', icon: Smartphone },
     { to: '/profile', label: 'My profile', icon: UserRound },
   ];
   return items.filter((item) => item !== false);
@@ -80,17 +85,53 @@ function NavLink({
   );
 }
 
+/**
+ * Signing out wipes this device's copy. If changes are still waiting to be sent, say so first and
+ * let the person choose.
+ */
 function SignOutButton() {
   const router = useRouter();
+  const [unsent, setUnsent] = useState(0);
+  const leave = () =>
+    void signOutAndWipe().then(() => router.navigate({ to: '/sign-in', replace: true }));
   return (
-    <Button
-      variant="ghost"
-      className="justify-start px-4"
-      onClick={() => void signOut().then(() => router.navigate({ to: '/sign-in', replace: true }))}
-    >
-      <LogOut aria-hidden />
-      Sign out
-    </Button>
+    <>
+      <Button
+        variant="ghost"
+        className="justify-start px-4"
+        onClick={() =>
+          void unsentChanges().then((count) => {
+            if (count === 0) leave();
+            else setUnsent(count);
+          })
+        }
+      >
+        <LogOut aria-hidden />
+        Sign out
+      </Button>
+      <Dialog
+        open={unsent > 0}
+        onClose={() => {
+          setUnsent(0);
+        }}
+        title="Sign out?"
+        description={syncCopy.unsentWarning(unsent)}
+      >
+        <div className="flex flex-col gap-2">
+          <Button
+            size="lg"
+            onClick={() => {
+              setUnsent(0);
+            }}
+          >
+            {syncCopy.stay}
+          </Button>
+          <Button size="lg" variant="ghost" onClick={leave}>
+            {syncCopy.signOutAnyway}
+          </Button>
+        </div>
+      </Dialog>
+    </>
   );
 }
 
@@ -116,19 +157,6 @@ function TopSearch() {
         }}
       />
     </div>
-  );
-}
-
-function OfflineBanner() {
-  if (useOnline()) return null;
-  return (
-    <p
-      role="status"
-      className="flex items-center justify-center gap-2 bg-warning px-4 py-2 text-center font-semibold text-warning-foreground print:hidden"
-    >
-      <WifiOff className="size-5 shrink-0" aria-hidden />
-      No internet. You can’t load or save until it comes back.
-    </p>
   );
 }
 
@@ -170,7 +198,6 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <OfflineBanner />
         <header className="flex items-center gap-3 px-4 pt-3 md:px-8 md:pt-5 print:hidden">
           <img
             src={BRAND.crestSmall}
@@ -181,6 +208,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           />
           {canSearch && !onSearch ? <TopSearch /> : <p className="font-bold">{me.school.name}</p>}
         </header>
+        <SyncStatus />
         <main id="content" className="mx-auto w-full max-w-5xl px-4 pt-4 pb-28 md:px-8 md:pb-12">
           {children}
         </main>

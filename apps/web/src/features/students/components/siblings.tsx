@@ -60,6 +60,7 @@ function AddSiblingDialog({ student, onClose }: { student: StudentDetail; onClos
           )}
           <FormError message={save.error === null ? undefined : errorMessage(save.error)} />
           <Button
+            needsInternet
             size="lg"
             busy={save.isPending}
             onClick={() => {
@@ -93,6 +94,7 @@ export function Siblings({ student }: { student: StudentDetail }) {
       action={
         mayManage && (
           <Button
+            needsInternet
             variant="secondary"
             className="print:hidden"
             onClick={() => {

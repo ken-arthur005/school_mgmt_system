@@ -1,9 +1,10 @@
 import { type Db, getCurrentAcademicYear, schema } from '@school-mgmt/db';
-import { type Action, can, schoolToday, type StaffRole } from '@school-mgmt/shared';
+import { type Action, can, DEVICE_HEADER, schoolToday, type StaffRole } from '@school-mgmt/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { errors as joseErrors, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import type { AuthUser } from '../access';
+import { checkDevice } from '../modules/devices/service';
 import { forbidden, unauthorized } from './errors';
 
 declare module 'fastify' {
@@ -15,6 +16,11 @@ declare module 'fastify' {
      * what each one allows). Every non-public route must declare one, or the app won't start.
      */
     permission?: Action | readonly Action[];
+    /**
+     * A signed-in route that works without a registered device. Only `POST /devices`, which
+     * registers one; every other signed-in request must come from a registered device.
+     */
+    deviceOptional?: boolean;
   }
 
   interface FastifyRequest {
@@ -66,7 +72,18 @@ async function verifyToken(token: string, deps: AuthDeps): Promise<string> {
   }
 }
 
-async function loadUser(deps: AuthDeps, authUserId: string): Promise<AuthUser | null> {
+function deviceIdOf(request: FastifyRequest): string | null {
+  const header = request.headers[DEVICE_HEADER];
+  if (typeof header !== 'string') return null;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(header)
+    ? header.toLowerCase()
+    : null;
+}
+
+async function loadUser(
+  deps: AuthDeps,
+  authUserId: string,
+): Promise<Omit<AuthUser, 'deviceId'> | null> {
   const { db } = deps;
   const [user] = await db
     .select({ id: schema.users.id, schoolId: schema.users.schoolId })
@@ -146,7 +163,8 @@ async function loadUser(deps: AuthDeps, authUserId: string): Promise<AuthUser | 
 
 /**
  * Sign-in and permission checks for every route. Registered on the root instance so the hooks
- * apply everywhere. Order per request: who are you (401) → may your roles do this at all (403).
+ * apply everywhere. Order per request: who are you (401) → which registered device (401) → may
+ * your roles do this at all (403).
  * Which students it reaches is the service's job (see access.ts).
  */
 export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
@@ -177,10 +195,21 @@ export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
       throw unauthorized();
     }
     const authUserId = await verifyToken(token, deps);
-    const user = await loadUser(deps, authUserId);
-    if (user === null) {
+    const loaded = await loadUser(deps, authUserId);
+    if (loaded === null) {
       throw forbidden('Your login is not linked to a staff account yet. Please ask the office.');
     }
+    // Before the permission check, so a phone that was signed out remotely always hears about it.
+    const deviceId =
+      config.deviceOptional === true
+        ? null
+        : await checkDevice(deps.db, {
+            deviceId: deviceIdOf(request),
+            schoolId: loaded.schoolId,
+            userId: loaded.userId,
+            now: deps.now(),
+          });
+    const user: AuthUser = { ...loaded, deviceId };
     request.auth = user;
 
     const needed = config.permission;

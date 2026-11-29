@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { FormError } from '@/components/ui/field';
 import { api, errorMessage } from '@/lib/api';
 import { useSave } from '@/lib/use-save';
+import { useOnline } from '@/lib/use-online';
 import { cn } from '@/lib/utils';
 import { photoCopy as copy } from '../copy';
 import { shrinkPhoto } from '../resize';
@@ -93,6 +94,7 @@ function PhotoDialog({
   hasPhoto: boolean;
 }) {
   const photo = usePhoto(path);
+  const online = useOnline();
   const save = (file: File | null) => {
     photo.mutate(file, {
       onSuccess: () => {
@@ -115,16 +117,22 @@ function PhotoDialog({
         className={cn(
           buttonVariants({ size: 'lg' }),
           'cursor-pointer focus-within:ring-[3px] focus-within:ring-ring/60',
-          photo.isPending && 'pointer-events-none opacity-50',
+          (photo.isPending || !online) && 'pointer-events-none opacity-50',
         )}
       >
         <Camera aria-hidden />
         {copy.choose}
+        {!online && (
+          <>
+            {' '}
+            <span className="text-sm font-normal">(Needs internet)</span>
+          </>
+        )}
         <input
           type="file"
           accept="image/*"
           className="sr-only"
-          disabled={photo.isPending}
+          disabled={photo.isPending || !online}
           onChange={(event) => {
             const file = event.target.files?.[0];
             // Lets the same file be chosen again after a failure.
@@ -135,6 +143,7 @@ function PhotoDialog({
       </label>
       {hasPhoto && (
         <Button
+          needsInternet
           variant="outline"
           busy={photo.isPending}
           onClick={() => {

@@ -1,7 +1,8 @@
-import { errorResponseSchema } from '@school-mgmt/shared';
+import { DEVICE_HEADER, deviceSchema, errorResponseSchema } from '@school-mgmt/shared';
 import type { z } from 'zod';
 import { env } from '@/env';
 import { accessToken, signOut } from '@/lib/auth/supabase';
+import { deviceId, deviceLabel } from '@/lib/device';
 
 /** A refusal from our API, with its plain-English message. */
 export class ApiError extends Error {
@@ -35,25 +36,26 @@ interface Options {
   signal?: AbortSignal;
 }
 
+let onDeviceSignedOut: () => Promise<void> = () => Promise.resolve();
+
 /**
- * One call to our API: adds the login token, and checks the answer has the shape the shared
- * schema promises. Names and phone numbers go in the body, never in `path`.
+ * What to do when the server says this device was signed out remotely (a lost phone): wipe it.
+ * Set once at start-up (main.tsx), which keeps this module free of the sync code.
  */
-export async function api<T extends z.ZodType>(
-  path: string,
-  schema: T,
-  options: Options = {},
-): Promise<z.output<T>> {
+export function handleDeviceSignedOut(handler: () => Promise<void>): void {
+  onDeviceSignedOut = handler;
+}
+
+async function send(path: string, options: Options, withDevice: boolean): Promise<Response> {
   const token = await accessToken();
   const headers: Record<string, string> = {};
   if (token !== null) headers.authorization = `Bearer ${token}`;
+  if (withDevice) headers[DEVICE_HEADER] = deviceId();
   if (options.body !== undefined) headers['content-type'] = 'application/json';
   if (options.file !== undefined) headers['content-type'] = options.file.type;
   const body = options.file ?? (options.body === undefined ? null : JSON.stringify(options.body));
-
-  let response: Response;
   try {
-    response = await fetch(new URL(path, env.VITE_API_URL), {
+    return await fetch(new URL(path, env.VITE_API_URL), {
       method: options.method ?? 'GET',
       headers,
       body,
@@ -63,21 +65,72 @@ export async function api<T extends z.ZodType>(
     if (options.signal?.aborted) throw error;
     throw new OfflineError();
   }
+}
 
+async function refusal(response: Response): Promise<ApiError> {
+  const parsed = errorResponseSchema.safeParse(await response.json().catch(() => null));
+  return parsed.success
+    ? new ApiError(
+        response.status,
+        parsed.data.error.code,
+        parsed.data.error.message,
+        parsed.data.error.details,
+      )
+    : new ApiError(response.status, 'unknown', UNKNOWN);
+}
+
+/** Registers this browser with the API (after signing in, or when the API asks for it). */
+export function registerThisDevice() {
+  return request(
+    '/devices',
+    deviceSchema,
+    {
+      method: 'POST',
+      body: { id: deviceId(), label: deviceLabel() },
+    },
+    false,
+  );
+}
+
+async function request<T extends z.ZodType>(
+  path: string,
+  schema: T,
+  options: Options,
+  withDevice: boolean,
+  retried = false,
+): Promise<z.output<T>> {
+  const response = await send(path, options, withDevice);
   if (!response.ok) {
-    // The login has ended; the app returns to the sign-in screen.
-    if (response.status === 401) await signOut();
-    const parsed = errorResponseSchema.safeParse(await response.json().catch(() => null));
-    throw parsed.success
-      ? new ApiError(
-          response.status,
-          parsed.data.error.code,
-          parsed.data.error.message,
-          parsed.data.error.details,
-        )
-      : new ApiError(response.status, 'unknown', UNKNOWN);
+    const error = await refusal(response);
+    if (response.status === 401) {
+      if (error.code === 'device_not_registered' && withDevice && !retried) {
+        // The server doesn't know this device (e.g. its data was reset): register and try again.
+        await registerThisDevice();
+        return request(path, schema, options, withDevice, true);
+      }
+      if (error.code === 'device_signed_out') {
+        await onDeviceSignedOut();
+      } else {
+        // The login has ended; the app returns to the sign-in screen. What is saved on this
+        // phone stays, ready for when the same person signs in again.
+        await signOut();
+      }
+    }
+    throw error;
   }
   return schema.parse(await response.json());
+}
+
+/**
+ * One call to our API: adds the login token and this device's id, and checks the answer has the
+ * shape the shared schema promises. Names and phone numbers go in the body, never in `path`.
+ */
+export function api<T extends z.ZodType>(
+  path: string,
+  schema: T,
+  options: Options = {},
+): Promise<z.output<T>> {
+  return request(path, schema, options, true);
 }
 
 /** What to tell the user about a failed call. */

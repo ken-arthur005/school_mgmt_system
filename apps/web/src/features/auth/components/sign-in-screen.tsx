@@ -5,7 +5,9 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Field, FormError, Input } from '@/components/ui/field';
+import { ApiError, registerThisDevice } from '@/lib/api';
 import { signIn } from '@/lib/auth/supabase';
+import { newDeviceId } from '@/lib/device';
 import { BRAND } from '@/lib/brand';
 import { authCopy as copy } from '../copy';
 
@@ -29,6 +31,17 @@ export function SignInScreen() {
     if (failed !== null) {
       setProblem(copy.problems[failed]);
       return;
+    }
+    try {
+      await registerThisDevice();
+    } catch (error) {
+      // This browser was signed out remotely earlier: it becomes a new device.
+      if (!(error instanceof ApiError && error.code === 'device_signed_out')) {
+        setProblem(copy.problems.other);
+        return;
+      }
+      newDeviceId();
+      await registerThisDevice();
     }
     await router.navigate({ to: '/', replace: true });
   });

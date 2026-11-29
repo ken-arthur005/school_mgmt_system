@@ -38,7 +38,7 @@ function AddNoteDialog({ studentId, onClose }: { studentId: string; onClose: () 
           {(field) => <Textarea {...field} {...register('note')} maxLength={1000} />}
         </Field>
         <FormError message={save.error === null ? undefined : errorMessage(save.error)} />
-        <Button type="submit" size="lg" busy={save.isPending}>
+        <Button needsInternet type="submit" size="lg" busy={save.isPending}>
           {copy.saveNote}
         </Button>
       </form>
@@ -83,6 +83,7 @@ export function MedicalNotes({
       action={
         mayEdit && (
           <Button
+            needsInternet
             variant="secondary"
             className="print:hidden"
             onClick={() => {
@@ -111,6 +112,7 @@ export function MedicalNotes({
               </div>
               {mayEdit && (
                 <Button
+                  needsInternet
                   variant="ghost"
                   size="icon"
                   className="-my-1 text-warning-foreground print:hidden"

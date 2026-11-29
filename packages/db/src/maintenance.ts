@@ -42,7 +42,7 @@ export async function dropEverything(db: Db): Promise<void> {
     await tx.execute(sql.raw(`DROP TABLE IF EXISTS ${quotedTableList()} CASCADE`));
     await tx.execute(
       sql.raw(
-        'DROP FUNCTION IF EXISTS set_updated_at(), audit_row_change(), reject_audit_log_change() CASCADE',
+        'DROP FUNCTION IF EXISTS set_updated_at(), set_sync_txid(), audit_row_change(), reject_audit_log_change() CASCADE',
       ),
     );
     await tx.execute(sql.raw('DROP SCHEMA IF EXISTS drizzle CASCADE'));

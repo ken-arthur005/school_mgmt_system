@@ -10,7 +10,7 @@ const { classes, enrolments, guardians, studentGuardians, students } = schema;
  * SQL condition: the guardian (`guardians.id`) is within reach. School-wide reach sees every
  * guardian; limited reach sees guardians linked to a student within reach.
  */
-function guardianInReach(reach: StudentReach, guardianId: SQL | typeof guardians.id): SQL {
+export function guardianInReach(reach: StudentReach, guardianId: SQL | typeof guardians.id): SQL {
   if (reach.kind === 'all') {
     return sql`true`;
   }

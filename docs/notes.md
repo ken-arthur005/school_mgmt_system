@@ -14,12 +14,13 @@ reasoning lives in `docs/decisions/`. Update this file as decisions happen, not 
 - **Sprint 3 deploy:** done and confirmed by the developer (28/11/2026), including
   `SUPABASE_SECRET_KEY` on Render. Supabase `school_mgmt_system` (dev) has migrations 0000-0004,
   seed data, dev logins and the private `photos` bucket.
-- **Device id:** `app.device_id` stays empty until the `devices` table arrives (Sprint 4).
+- **Device id:** filled from Sprint 4 (`x-device-id` on every call; see Sprint 4 below).
 - **Boarders** are `enrolments.is_boarder` in the current year (the seed sets it for JHS 3).
   Housemasters see these students. Houses and beds come in Phase 4.
 - **Creating and archiving** students and guardians outside linking: not built yet. Creating
   students comes with import (Sprint 5), as does merging duplicate guardians.
-- **Web bundle:** about 260 kB compressed on first load. Worth trimming before the PWA (Sprint 4).
+- **Web bundle:** about 280 kB compressed on first load after Sprint 4 (260 kB before). The
+  shared chunk holds Supabase and the phone-number library; trim if it grows.
 - **Money permissions are coarse** (`fees.read`, `fees.manage`, `payments.read`,
   `payments.record`, `payments.reverse`; owner, head and bursar only). Split them in Sprints 6–7,
   e.g. who reverses payments and who approves discounts (still an open question in CLAUDE.md).
@@ -27,12 +28,79 @@ reasoning lives in `docs/decisions/`. Update this file as decisions happen, not 
   status (changes with enrolment: promotion/withdrawal flows), `admitted_on`, photo (its own
   endpoint).
 
+## Sprint 4: Offline spike
+
+Decisions from the planning discussion:
+
+- **Dexie + our own sync endpoints, not PowerSync.** Reasons in CLAUDE.md §5 and
+  `docs/decisions/0002-offline-sync.md`. PowerSync was compared in detail (Cloud vs self-hosted on
+  Render, its own tokens vs Supabase's) and dropped before any setup.
+- **PIN unlock** moved to "maybe later" in CLAUDE.md §18.
+- **What syncs:** students, guardians, student_guardians, families, classes, levels, academic
+  years, enrolments, medical notes, each limited by the role's reach. The bursar gets all students
+  and guardians, read-only. Photos stay online-only (`POST /photos/links`); offline, faces show
+  initials.
+- **Offline writes:** only guardian edits (contact details; names too for the office). Everything
+  else needs the internet: those buttons take `needsInternet` and say "(Needs internet)".
+- **All roles** sync, every 30 s while open, plus on opening, reconnecting and returning to the
+  app.
+- **Refused changes:** tried 3 times about 25 s apart, then undone on the device with the
+  server's reason under "Some changes didn't save". No signal or server faults: retried for ever.
+- **Sign-out:** the button warns about unsent changes, then wipes the device's copy. An expired
+  login keeps it; signing in as someone else wipes it first.
+- **Devices:** registered at every sign-in, codes D1, D2… (for provisional receipts later),
+  `app.device_id` in the audit log. Remote sign-out on "Signed-in devices": anyone for devices
+  they last used, owner, head and system_admin for any (`devices.manage`). Clearing the browser
+  makes a new device.
+- **Sync bar** under the top bar: "All saved" / "Saved on this phone. Will send when the internet
+  is back." / "Sending…" / "Some changes didn't save. Tap to see."
+- **Installable app:** "Beverly Hills Academy", short name "BHA Staff", prompt to update, icons
+  from the crest (`pnpm --filter @school-mgmt/web icons`).
+
+Decided while building:
+
+- **`/sync/upload` checks permission per change**, not per request, so a role that may not edit
+  parents gets "refused" (undo with a reason) instead of a 403 that would stop the whole upload.
+- **A guardian edit writes only fields that really change**, so a resent change adds no audit
+  entry and doesn't clear WhatsApp consent again.
+- **Audit ignores `sync_txid`** (migration 0006 replaces `audit_row_change()`, keeping 0002's
+  actor check).
+- **The API answers compressed** (`@fastify/compress`, over 1 kB): the office's first download is
+  the whole school.
+
+How it works (things later sprints build on):
+
+- **API:** `modules/sync` (`/sync/pull`, `/sync/ids`, `/sync/rows`, `/sync/upload`) and
+  `modules/devices`. What a device may hold is `modules/sync/repo.ts` (one scope per table, built
+  from `studentInReach` / `guardianInReach`). A subquery that reads `enrolments` needs an alias
+  there, or it matches itself.
+- **Every signed-in request needs `x-device-id`** except `POST /devices`
+  (`config.deviceOptional`). Unknown → `401 device_not_registered` (the app registers and
+  retries); signed out → `401 device_signed_out` (the app wipes itself). API tests send the run's
+  test device from `bearer()`.
+- **Adding a synced table:** `syncColumns()` + the `set_sync_txid` trigger (db), `SYNC_TABLES` and
+  `syncRowSchemas` (shared), a spec in `modules/sync/repo.ts` (api), a Dexie store (bump the
+  version in `lib/sync/db.ts`) and a view in `lib/sync/views.ts` (web).
+- **Adding an offline change:** a new kind in `syncOperationSchema`, its handler and permission in
+  `modules/sync/service.ts`, an outbox kind and `applyEntry` case in `lib/sync/apply.ts`.
+- **Web:** `lib/sync/` (Dexie `db.ts`, `engine.ts`, `apply.ts`, `views.ts`, `use-local.ts`,
+  `status.ts`, `retry-policy.ts`), `lib/session.ts` (who owns the local copy), `lib/device.ts`.
+- **E2E:** `apps/web/e2e/offline.spec.ts`. Locally the web app must use the local API
+  (`VITE_API_URL=http://localhost:3000`). Set `E2E_SUBJECT_TEACHER_EMAIL` to also check a subject
+  teacher holds no parents.
+- **Supabase dev** has migrations 0000–0006 (applied 29/11/2026).
+- **First download** for the office took roughly 20–40 s from a laptop (local API, dev database
+  in Ireland), so the e2e sign-in waits up to 60 s. Measure it on Render.
+- **Local e2e:** your `apps/web/.env` points at the deployed API. Run the e2e with
+  `VITE_API_URL=http://localhost:3000` until the Sprint 4 API is deployed.
+
 ## Sprint 3: Staff app and student records
 
 Decisions from the planning discussion:
 
 - **Online only.** TanStack Query, with data access in `features/*/hooks` so Sprint 4 can swap in
-  PowerSync. **PIN unlock and PWA install moved to Sprint 4.**
+  offline reads (it became Dexie, not PowerSync). **PIN unlock and PWA install moved to Sprint 4**
+  (the PIN later moved to "maybe later").
 - **Sign-in:** email + password. Forgotten password = "Ask the office".
 - **Home:** only working task buttons; one combined home for several roles; a plain empty home for
   `system_admin`. **Dashboard shows real counts only** (students, classes, my class size). Charts
@@ -55,8 +123,8 @@ Decisions from the planning discussion:
 
 How it works (things later sprints build on):
 
-- **Web data access** is in `features/*/hooks.ts` (TanStack Query over `lib/api.ts`). Sprint 4 swaps
-  reads to PowerSync there. Every save refreshes all loaded screens (`lib/use-save.ts`).
+- **Web data access** is in `features/*/hooks.ts` (TanStack Query over `lib/api.ts`). Sprint 4 swapped
+  reads to the device's Dexie copy there. Every save refreshes all loaded screens (`lib/use-save.ts`).
 - **Search text stays in memory** (`lib/search-text.tsx`), never in the address bar.
 - **Links:** `modules/links`. The student row is locked while its guardians change, so "one main
   contact, at least one guardian" holds. Removing is archiving; "Undo" restores.

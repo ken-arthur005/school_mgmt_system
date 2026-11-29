@@ -9,7 +9,7 @@ import {
   type StudentSearch,
   tryNormalizeGhanaPhone,
 } from '@school-mgmt/shared';
-import { type AuthUser, studentReach } from '../../access';
+import { actorOf, type AuthUser, studentReach } from '../../access';
 import { ApiError, badRequest, forbidden, notFound } from '../../plugins/errors';
 import { photoLinks, type Services } from '../../services';
 import * as repo from './repo';
@@ -167,7 +167,7 @@ export async function editStudent(
     ]);
   }
 
-  await withActor(services.db, { userId: user.userId }, (tx) =>
+  await withActor(services.db, actorOf(user), (tx) =>
     repo.updateStudent(tx, { schoolId: user.schoolId, id, changes }),
   );
   return getStudent(services, user, id);
@@ -180,7 +180,7 @@ export async function addMedicalNote(
   body: MedicalNoteCreate,
 ): Promise<StudentDetail> {
   await studentToChange(services, user, studentId, 'medical_notes.edit');
-  await withActor(services.db, { userId: user.userId }, async (tx) => {
+  await withActor(services.db, actorOf(user), async (tx) => {
     await repo.addMedicalNote(tx, {
       ...body,
       studentId,
@@ -206,7 +206,7 @@ export async function setMedicalNoteArchived(
   if (note === null) throw notFound('We could not find this note.');
   await studentToChange(services, user, note.studentId, 'medical_notes.edit');
   if ((note.archivedAt === null) !== (archivedAt === null)) {
-    await withActor(services.db, { userId: user.userId }, (tx) =>
+    await withActor(services.db, actorOf(user), (tx) =>
       repo.setMedicalNoteArchived(tx, { schoolId: user.schoolId, id: noteId, archivedAt }),
     );
   }

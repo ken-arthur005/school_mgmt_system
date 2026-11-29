@@ -11,7 +11,9 @@ async function signIn(page: Page, email: string) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(DEV_LOGIN_PASSWORD ?? '');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: /^Good / })).toBeVisible();
+  // Each test is a new browser, so it first downloads the person's records (the whole school for
+  // the office), which takes a while against the far-away dev database.
+  await expect(page.getByRole('heading', { name: /^Good / })).toBeVisible({ timeout: 60_000 });
 }
 
 /** Matches a name however many middle names sit inside it. */

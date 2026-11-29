@@ -1,36 +1,17 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import {
-  type FamilyDetail,
-  familyDetailSchema,
-  familyListResponseSchema,
-} from '@school-mgmt/shared';
+import { type FamilyDetail, familyDetailSchema } from '@school-mgmt/shared';
 import { api } from '@/lib/api';
+import { useLocal } from '@/lib/sync/use-local';
+import { familyDetail, familyList } from '@/lib/sync/views';
 import { useSave } from '@/lib/use-save';
 
 export const FAMILY_PAGE_SIZE = 30;
 
 /** All families a page at a time, or those matching a family or child name. */
 export const useFamilies = (q: string, page: number) =>
-  useQuery({
-    queryKey: ['families', q, page],
-    queryFn: ({ signal }) =>
-      q === ''
-        ? api(`/families?page=${page}&pageSize=${FAMILY_PAGE_SIZE}`, familyListResponseSchema, {
-            signal,
-          })
-        : api('/families/search', familyListResponseSchema, {
-            method: 'POST',
-            body: { q, page, pageSize: FAMILY_PAGE_SIZE },
-            signal,
-          }),
-    placeholderData: keepPreviousData,
-  });
+  useLocal((db, photos) => familyList(db, q, page, FAMILY_PAGE_SIZE, photos), [q, page]);
 
 export const useFamily = (id: string) =>
-  useQuery({
-    queryKey: ['family', id],
-    queryFn: ({ signal }) => api(`/families/${id}`, familyDetailSchema, { signal }),
-  });
+  useLocal((db, photos) => familyDetail(db, id, photos), [id], 'This family');
 
 function useFamilyChange<Input>(
   path: (input: Input) => string,

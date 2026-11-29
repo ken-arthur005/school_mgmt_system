@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Link, Outlet } from '@tanstack/react-router';
 import { Toaster } from 'sonner';
 import { EmptyState } from '@/components/states';
+import { UpdatePrompt } from '@/components/update-prompt';
 import { buttonVariants } from '@/components/ui/button';
 import { useTheme } from '@/lib/theme';
 
@@ -17,6 +18,7 @@ function Root() {
         closeButton
         toastOptions={{ classNames: { actionButton: '!min-h-9 !px-4 !font-semibold' } }}
       />
+      <UpdatePrompt />
     </>
   );
 }

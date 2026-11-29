@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
-import { api, ApiError, errorMessage, OfflineError } from './api';
+import { api, ApiError, errorMessage, handleDeviceSignedOut, OfflineError } from './api';
 import * as auth from './auth/supabase';
+import { deviceId } from './device';
 
 const schema = z.object({ ok: z.boolean() });
 
@@ -31,7 +32,11 @@ describe('api', () => {
       new URL('/x', 'http://api.test'),
       expect.objectContaining({
         method: 'POST',
-        headers: { authorization: 'Bearer token-1', 'content-type': 'application/json' },
+        headers: {
+          authorization: 'Bearer token-1',
+          'x-device-id': deviceId(),
+          'content-type': 'application/json',
+        },
         body: '{"q":"a"}',
       }),
     );
@@ -49,6 +54,40 @@ describe('api', () => {
     const signOut = setUp(answer(401, { error: { code: 'unauthorized', message: 'Sign in.' } }));
     await expect(api('/x', schema)).rejects.toBeInstanceOf(ApiError);
     expect(signOut).toHaveBeenCalled();
+  });
+
+  test('an unknown device registers itself and tries once more', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ error: { code: 'device_not_registered', message: 'Set up again.' } }),
+          { status: 401 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: crypto.randomUUID(), code: 4, label: 'Phone' })),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true })));
+    const signOut = setUp(fetchMock);
+    await expect(api('/x', schema)).resolves.toEqual({ ok: true });
+    expect(fetchMock.mock.calls.map(([url]) => (url as URL).pathname)).toEqual([
+      '/x',
+      '/devices',
+      '/x',
+    ]);
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  test('a device signed out remotely is wiped, not just signed out', async () => {
+    const signOut = setUp(
+      answer(401, { error: { code: 'device_signed_out', message: 'Signed out.' } }),
+    );
+    const wipe = vi.fn().mockResolvedValue(undefined);
+    handleDeviceSignedOut(wipe);
+    await expect(api('/x', schema)).rejects.toMatchObject({ code: 'device_signed_out' });
+    expect(wipe).toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
   });
 
   test('no connection is reported as such', async () => {

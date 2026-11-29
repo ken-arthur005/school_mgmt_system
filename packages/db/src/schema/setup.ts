@@ -11,19 +11,21 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { baseColumns, notArchived, oneOf } from './core';
+import { baseColumns, notArchived, oneOf, syncColumns } from './core';
 import { staff } from './people';
 
 export const academicYears = pgTable(
   'academic_years',
   {
     ...baseColumns(),
+    ...syncColumns(),
     // e.g. "2026/2027"
     name: text('name').notNull(),
     startsOn: date('starts_on', { mode: 'string' }).notNull(),
     endsOn: date('ends_on', { mode: 'string' }).notNull(),
   },
   (t) => [
+    index('academic_years_sync_idx').on(t.syncTxid, t.id),
     uniqueIndex('academic_years_school_name_key')
       .on(t.schoolId, t.name)
       .where(notArchived(t.archivedAt)),
@@ -65,6 +67,7 @@ export const levels = pgTable(
   'levels',
   {
     ...baseColumns(),
+    ...syncColumns(),
     // Short stable key, e.g. "KG1", "B4", "JHS2".
     code: text('code').notNull(),
     // Display name, e.g. "KG 1", "Basic 4", "JHS 2".
@@ -73,6 +76,7 @@ export const levels = pgTable(
     sortOrder: smallint('sort_order').notNull(),
   },
   (t) => [
+    index('levels_sync_idx').on(t.syncTxid, t.id),
     uniqueIndex('levels_school_code_key').on(t.schoolId, t.code).where(notArchived(t.archivedAt)),
     uniqueIndex('levels_school_sort_order_key')
       .on(t.schoolId, t.sortOrder)
@@ -86,6 +90,7 @@ export const classes = pgTable(
   'classes',
   {
     ...baseColumns(),
+    ...syncColumns(),
     academicYearId: uuid('academic_year_id')
       .notNull()
       .references(() => academicYears.id, { onDelete: 'restrict' }),
@@ -102,6 +107,7 @@ export const classes = pgTable(
     }),
   },
   (t) => [
+    index('classes_sync_idx').on(t.syncTxid, t.id),
     unique('classes_year_level_stream_key')
       .on(t.academicYearId, t.levelId, t.stream)
       .nullsNotDistinct(),

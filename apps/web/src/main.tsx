@@ -2,19 +2,27 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { handleDeviceSignedOut } from '@/lib/api';
 import { supabase } from '@/lib/auth/supabase';
 import { createQueryClient } from '@/lib/query';
 import { SearchProvider } from '@/lib/search-text';
+import { forgetThisDevice } from '@/lib/session';
+import { stopSync } from '@/lib/sync/engine';
 import { createAppRouter } from './router';
 import './index.css';
 
 const queryClient = createQueryClient();
 const router = createAppRouter(queryClient);
 
-// Signed out (by the button, an expired login or another tab): forget everything loaded, then
-// show the sign-in screen.
+// A phone signed out remotely (lost or stolen) wipes itself the moment the server says so.
+handleDeviceSignedOut(forgetThisDevice);
+
+// Signed out (by the button, an expired login or another tab): stop syncing, forget what was
+// loaded, then show the sign-in screen. Whether the device's copy is kept is decided in
+// lib/session.ts.
 supabase.auth.onAuthStateChange((event) => {
   if (event !== 'SIGNED_OUT') return;
+  stopSync();
   queryClient.clear();
   void router.navigate({ to: '/sign-in', replace: true });
 });

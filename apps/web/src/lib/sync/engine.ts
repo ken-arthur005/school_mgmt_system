@@ -1,0 +1,246 @@
+import {
+  SYNC_PAGE_SIZE,
+  syncIdsResponseSchema,
+  type SyncOperation,
+  type SyncPullRequest,
+  type SyncPullResponse,
+  syncPullResponseSchema,
+  syncRowsResponseSchema,
+  type SyncTable,
+  type SyncUploadResponse,
+  syncUploadResponseSchema,
+} from '@school-mgmt/shared';
+import { useSyncExternalStore } from 'react';
+import { api, ApiError, OfflineError } from '@/lib/api';
+import { applyPull, keepOnly, localFingerprint, putRows } from './apply';
+import { type LocalDb, localDb, readMeta, writeMeta } from './db';
+import { afterRefusal, backoffMs, readyToSend } from './retry-policy';
+
+/** The four calls sync makes. Tests pass their own. */
+export interface SyncClient {
+  pull: (body: SyncPullRequest) => Promise<SyncPullResponse>;
+  ids: (table: SyncTable) => Promise<string[]>;
+  rows: (table: SyncTable, ids: string[]) => Promise<unknown[]>;
+  upload: (ops: SyncOperation[]) => Promise<SyncUploadResponse>;
+}
+
+export const apiClient: SyncClient = {
+  pull: (body) => api('/sync/pull', syncPullResponseSchema, { method: 'POST', body }),
+  ids: async (table) =>
+    (await api('/sync/ids', syncIdsResponseSchema, { method: 'POST', body: { table } })).ids,
+  rows: async (table, ids) =>
+    (await api('/sync/rows', syncRowsResponseSchema, { method: 'POST', body: { table, ids } }))
+      .rows,
+  upload: (ops) => api('/sync/upload', syncUploadResponseSchema, { method: 'POST', body: { ops } }),
+};
+
+const UPLOAD_BATCH = 100;
+
+/** Fetches rows by id in pages and stores them (or drops the ones no longer the person's). */
+async function fetchRows(db: LocalDb, client: SyncClient, table: SyncTable, ids: string[]) {
+  for (let start = 0; start < ids.length; start += SYNC_PAGE_SIZE) {
+    const asked = ids.slice(start, start + SYNC_PAGE_SIZE);
+    await putRows(db, table, asked, await client.rows(table, asked));
+  }
+}
+
+/**
+ * Sends waiting changes. Accepted ones leave the outbox. Refused ones wait and are tried again;
+ * after the third refusal the change is undone on the phone (the server's row is fetched back)
+ * and listed under "didn't save" with the server's reason.
+ */
+async function upload(db: LocalDb, client: SyncClient, now: () => number): Promise<void> {
+  const waiting = await db.outbox.orderBy('createdAt').toArray();
+  const ready = waiting.filter((entry) => readyToSend(entry, now())).slice(0, UPLOAD_BATCH);
+  if (ready.length === 0) return;
+
+  const { results } = await client.upload(
+    ready.map(({ id, kind, rowId, changes }) => ({ id, kind, rowId, changes })),
+  );
+  const undone: string[] = [];
+  for (const result of results) {
+    const entry = ready.find((candidate) => candidate.id === result.id);
+    if (entry === undefined) continue;
+    if (result.status === 'ok') {
+      await db.outbox.delete(entry.id);
+      continue;
+    }
+    const { entry: next, giveUp } = afterRefusal(entry, now());
+    if (!giveUp) {
+      await db.outbox.put(next);
+      continue;
+    }
+    const guardian = await db.guardians.get(entry.rowId);
+    await db.transaction('rw', db.outbox, db.problems, async () => {
+      await db.outbox.delete(entry.id);
+      await db.problems.put({
+        id: entry.id,
+        who: guardian === undefined ? '' : `${guardian.first_name} ${guardian.surname}`,
+        fields: Object.keys(entry.changes),
+        message: result.message,
+        at: now(),
+      });
+    });
+    undone.push(entry.rowId);
+  }
+  // Undo: put back what the server has (other unsent changes are re-applied on top).
+  if (undone.length > 0) await fetchRows(db, client, 'guardians', [...new Set(undone)]);
+}
+
+/** Pulls until the server has nothing more, then checks the id fingerprints. */
+async function pull(db: LocalDb, client: SyncClient, onPage: () => void): Promise<void> {
+  for (let page = 0; page < 1000; page += 1) {
+    const cursors = (await readMeta(db, 'cursors')) ?? {};
+    const response = await client.pull({ cursors });
+    await applyPull(db, response);
+    onPage();
+    if (response.fingerprints === null) continue;
+
+    // Rows can enter or leave a person's set without changing (a student moves class, a teacher
+    // is given another class, a new school year). The fingerprints show it; ids and rows fix it.
+    for (const table of response.visible) {
+      const expected = response.fingerprints[table];
+      if (expected === undefined || expected === (await localFingerprint(db, table))) continue;
+      const missing = await keepOnly(db, table, await client.ids(table));
+      await fetchRows(db, client, table, missing);
+    }
+    return;
+  }
+  throw new Error('Sync did not finish');
+}
+
+/** One full sync: send what's waiting, then bring this device up to date. */
+export async function syncOnce(
+  db: LocalDb,
+  client: SyncClient,
+  options: { now?: () => number; onPage?: () => void } = {},
+): Promise<void> {
+  const now = options.now ?? Date.now;
+  await upload(db, client, now);
+  await pull(db, client, options.onPage ?? (() => undefined));
+  await writeMeta(db, 'ready', true);
+  await writeMeta(db, 'lastSyncedAt', now());
+}
+
+// --- Running sync in the app -------------------------------------------------------------------
+
+export interface SyncState {
+  running: boolean;
+  /** Why the last attempt failed, or null if it worked. */
+  failure: 'offline' | 'server' | null;
+  /** Pages received in the current run, to show progress on the first download. */
+  pages: number;
+}
+
+let state: SyncState = { running: false, failure: null, pages: 0 };
+const listeners = new Set<() => void>();
+
+function setState(next: Partial<SyncState>): void {
+  state = { ...state, ...next };
+  listeners.forEach((notify) => {
+    notify();
+  });
+}
+
+export function useSyncState(): SyncState {
+  return useSyncExternalStore(
+    (notify) => {
+      listeners.add(notify);
+      return () => listeners.delete(notify);
+    },
+    () => state,
+  );
+}
+
+/** How often an open app checks for changes. */
+const EVERY_MS = 30_000;
+
+let started = false;
+let failures = 0;
+let timer: ReturnType<typeof setTimeout> | null = null;
+let again = false;
+
+function schedule(delay: number): void {
+  if (!started) return;
+  if (timer !== null) clearTimeout(timer);
+  timer = setTimeout(() => {
+    timer = null;
+    void run();
+  }, delay);
+}
+
+/** Runs `work` in only one tab at a time; other tabs see the results through Dexie. */
+async function inOneTab(work: () => Promise<void>): Promise<void> {
+  if (typeof navigator !== 'undefined' && 'locks' in navigator) {
+    await navigator.locks.request('sync', { ifAvailable: true }, async (lock) => {
+      if (lock !== null) await work();
+    });
+    return;
+  }
+  await work();
+}
+
+async function run(): Promise<void> {
+  if (!started) return;
+  if (state.running) {
+    again = true;
+    return;
+  }
+  setState({ running: true, pages: 0 });
+  let delay = EVERY_MS;
+  try {
+    await inOneTab(() =>
+      syncOnce(localDb, apiClient, {
+        onPage: () => {
+          setState({ pages: state.pages + 1 });
+        },
+      }),
+    );
+    failures = 0;
+    setState({ failure: null });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      // Signed out (or this device was): the sign-out handling takes it from here.
+      stopSync();
+    } else {
+      failures += 1;
+      setState({ failure: error instanceof OfflineError ? 'offline' : 'server' });
+      // Wait longer after each failure; coming back online tries again at once.
+      delay = backoffMs(failures);
+    }
+  } finally {
+    setState({ running: false });
+  }
+  if (again) {
+    again = false;
+    delay = 0;
+  }
+  schedule(document.visibilityState === 'visible' ? delay : Math.max(delay, EVERY_MS));
+}
+
+/** Sync as soon as possible (after an edit, or when the internet comes back). */
+export function requestSync(): void {
+  failures = 0;
+  schedule(0);
+}
+
+function onVisibility(): void {
+  if (document.visibilityState === 'visible') requestSync();
+}
+
+/** Starts syncing for the signed-in person: now, every 30 s while open, and on reconnecting. */
+export function startSync(): void {
+  if (started) return;
+  started = true;
+  window.addEventListener('online', requestSync);
+  document.addEventListener('visibilitychange', onVisibility);
+  requestSync();
+}
+
+export function stopSync(): void {
+  started = false;
+  if (timer !== null) clearTimeout(timer);
+  timer = null;
+  window.removeEventListener('online', requestSync);
+  document.removeEventListener('visibilitychange', onVisibility);
+}

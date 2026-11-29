@@ -4,6 +4,7 @@ import {
   type AnyPgColumn,
   boolean,
   check,
+  customType,
   index,
   pgTable,
   text,
@@ -77,6 +78,20 @@ export const baseColumns = () => ({
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
   ...timestamps(),
+});
+
+/** Postgres's 64-bit transaction id. Kept as a string in JS: it can exceed 2^53. */
+const xid8 = customType<{ data: string; driverData: string }>({ dataType: () => 'xid8' });
+
+/**
+ * For tables that sync to staff devices: the transaction that last wrote the row. Set on insert by
+ * the default and on update by the `set_sync_txid` trigger (migration 0006). Devices ask for rows
+ * written since the last transaction they saw (see apps/api/src/modules/sync).
+ */
+export const syncColumns = () => ({
+  syncTxid: xid8('sync_txid')
+    .notNull()
+    .default(sql`pg_current_xact_id()`),
 });
 
 /** CHECK body limiting a text column to a fixed list (mirrors a zod enum in @school-mgmt/shared). */

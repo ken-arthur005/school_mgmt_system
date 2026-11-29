@@ -5,3 +5,9 @@ export const API_TEST_DATABASE = 'school_mgmt_test_api';
 export const TEST_NOW = new Date('2026-10-15T09:00:00Z');
 
 export const TEST_SUPABASE_URL = 'https://test-project.supabase.co';
+
+/**
+ * A device registered for the whole test run (global-setup.ts), sent by `bearer()` so every
+ * request comes from a registered device, as real ones do.
+ */
+export const TEST_DEVICE_ID = '019a0000-0000-7000-8000-00000000d001';

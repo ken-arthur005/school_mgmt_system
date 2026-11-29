@@ -18,7 +18,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { baseColumns, ghanaPhone, notArchived, oneOf, users } from './core';
+import { baseColumns, ghanaPhone, notArchived, oneOf, syncColumns, users } from './core';
 
 /**
  * Which children belong together (brothers and sisters). Separate from guardianship: a guardian may
@@ -28,9 +28,11 @@ export const families = pgTable(
   'families',
   {
     ...baseColumns(),
+    ...syncColumns(),
     name: text('name').notNull(),
   },
   (t) => [
+    index('families_sync_idx').on(t.syncTxid, t.id),
     index('families_school_name_idx').on(t.schoolId, t.name),
     check('families_name_not_blank', sql`btrim(${t.name}) <> ''`),
   ],
@@ -40,6 +42,7 @@ export const students = pgTable(
   'students',
   {
     ...baseColumns(),
+    ...syncColumns(),
     // Server-assigned; the school's real format is still to be decided.
     admissionNumber: text('admission_number').notNull(),
     surname: text('surname').notNull(),
@@ -56,6 +59,7 @@ export const students = pgTable(
     familyId: uuid('family_id').references(() => families.id, { onDelete: 'restrict' }),
   },
   (t) => [
+    index('students_sync_idx').on(t.syncTxid, t.id),
     index('students_family_id_idx').on(t.familyId),
     uniqueIndex('students_admission_number_key')
       .on(t.schoolId, t.admissionNumber)
@@ -78,12 +82,14 @@ export const studentMedicalNotes = pgTable(
   'student_medical_notes',
   {
     ...baseColumns(),
+    ...syncColumns(),
     studentId: uuid('student_id')
       .notNull()
       .references(() => students.id, { onDelete: 'restrict' }),
     note: text('note').notNull(),
   },
   (t) => [
+    index('student_medical_notes_sync_idx').on(t.syncTxid, t.id),
     index('student_medical_notes_student_id_idx').on(t.studentId),
     check('student_medical_notes_not_blank', sql`btrim(${t.note}) <> ''`),
   ],
@@ -93,6 +99,7 @@ export const guardians = pgTable(
   'guardians',
   {
     ...baseColumns(),
+    ...syncColumns(),
     surname: text('surname').notNull(),
     firstName: text('first_name').notNull(),
     otherNames: text('other_names'),
@@ -110,6 +117,7 @@ export const guardians = pgTable(
     photoPath: text('photo_path'),
   },
   (t) => [
+    index('guardians_sync_idx').on(t.syncTxid, t.id),
     index('guardians_school_primary_phone_idx').on(t.schoolId, t.primaryPhone),
     index('guardians_school_whatsapp_phone_idx').on(t.schoolId, t.whatsappPhone),
     index('guardians_school_name_idx').on(t.schoolId, t.surname, t.firstName),
@@ -133,6 +141,7 @@ export const studentGuardians = pgTable(
   'student_guardians',
   {
     ...baseColumns(),
+    ...syncColumns(),
     studentId: uuid('student_id')
       .notNull()
       .references(() => students.id, { onDelete: 'restrict' }),
@@ -146,6 +155,7 @@ export const studentGuardians = pgTable(
     whatsappOptInAt: timestamp('whatsapp_opt_in_at', { withTimezone: true }),
   },
   (t) => [
+    index('student_guardians_sync_idx').on(t.syncTxid, t.id),
     uniqueIndex('student_guardians_student_guardian_key')
       .on(t.studentId, t.guardianId)
       .where(notArchived(t.archivedAt)),

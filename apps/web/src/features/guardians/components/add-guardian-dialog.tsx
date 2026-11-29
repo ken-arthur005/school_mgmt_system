@@ -288,6 +288,7 @@ export function AddGuardianDialog({
                 ))}
               </ul>
               <Button
+                needsInternet
                 variant="outline"
                 busy={save.isPending}
                 onClick={() => void send(true, who)()}
@@ -296,7 +297,7 @@ export function AddGuardianDialog({
               </Button>
             </>
           ) : (
-            <Button type="submit" size="lg" busy={save.isPending}>
+            <Button needsInternet type="submit" size="lg" busy={save.isPending}>
               {copy.submit}
             </Button>
           )}

@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import * as apiModule from '@/lib/api';
+import * as apply from '@/lib/sync/apply';
+import * as engine from '@/lib/sync/engine';
 import { EditGuardianDialog } from './edit-guardian-dialog';
 
 const guardian: GuardianDetail = {
@@ -27,7 +28,16 @@ afterEach(() => {
 });
 
 function open(namesToo: boolean) {
-  const send = vi.spyOn(apiModule, 'api').mockResolvedValue(guardian);
+  const send = vi.spyOn(apply, 'queueGuardianEdit').mockResolvedValue({
+    id: '0190a0a0-0000-7000-8000-0000000000ff',
+    kind: 'guardian_edit',
+    rowId: guardian.id,
+    changes: {},
+    createdAt: 0,
+    refusals: 0,
+    lastRefusedAt: null,
+  });
+  vi.spyOn(engine, 'requestSync').mockReturnValue(undefined);
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -45,7 +55,7 @@ describe('EditGuardianDialog', () => {
     expect(screen.getByLabelText('Also use this for WhatsApp')).toBeChecked();
   });
 
-  test('a new phone is sent with the WhatsApp number, then the form closes', async () => {
+  test('a new phone is saved on the device with the WhatsApp number, then the form closes', async () => {
     const { send, onClose, user } = open(false);
     const phone = screen.getByLabelText('Main phone');
     await user.clear(phone);
@@ -55,9 +65,10 @@ describe('EditGuardianDialog', () => {
     await vi.waitFor(() => {
       expect(onClose).toHaveBeenCalled();
     });
-    expect(send).toHaveBeenCalledWith(`/guardians/${guardian.id}`, expect.anything(), {
-      method: 'PATCH',
-      body: { primaryPhone: '020 111 2222', whatsappPhone: '020 111 2222' },
+    // Checked and turned into +233 form before it is queued for the server.
+    expect(send).toHaveBeenCalledWith(expect.anything(), guardian.id, {
+      primaryPhone: '+233201112222',
+      whatsappPhone: '+233201112222',
     });
   });
 

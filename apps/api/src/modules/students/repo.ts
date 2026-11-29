@@ -14,6 +14,7 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { StudentReach } from '../../access';
 
 const { classes, enrolments, guardians, studentGuardians, studentMedicalNotes, students } = schema;
@@ -39,7 +40,7 @@ export function nameMatches(words: string, ...nameColumns: SQL[]): SQL | undefin
  * SQL condition: the student (`students.id`) is within reach. For limited reach, that means an
  * active enrolment this year in one of the classes, or boarding this year.
  */
-export function studentInReach(reach: StudentReach, studentId: SQL | typeof students.id): SQL {
+export function studentInReach(reach: StudentReach, studentId: SQL | AnyPgColumn): SQL {
   if (reach.kind === 'all') {
     return sql`true`;
   }

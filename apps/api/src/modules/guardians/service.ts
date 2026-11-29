@@ -8,7 +8,7 @@ import {
   type GuardianSearch,
   tryNormalizeGhanaPhone,
 } from '@school-mgmt/shared';
-import { type AuthUser, studentReach } from '../../access';
+import { actorOf, type AuthUser, studentReach } from '../../access';
 import { forbidden, notFound } from '../../plugins/errors';
 import { photoLinks, type Services } from '../../services';
 import type { SearchText } from '../students/repo';
@@ -94,6 +94,18 @@ export async function getGuardian(
   };
 }
 
+/** Only the fields whose value is actually different from what is stored. */
+function realChanges(
+  changes: GuardianEdit,
+  current: Record<keyof GuardianEdit, string | null>,
+): GuardianEdit {
+  return Object.fromEntries(
+    Object.entries(changes).filter(
+      ([field, value]) => current[field as keyof GuardianEdit] !== value,
+    ),
+  );
+}
+
 /**
  * `guardians.edit` may change any field; `guardians.edit_contact` (class teachers) only contact
  * details. Either way the guardian must be within the caller's reach.
@@ -104,6 +116,21 @@ export async function editGuardian(
   id: string,
   changes: GuardianEdit,
 ): Promise<GuardianDetail> {
+  await applyGuardianEdit(services, user, id, changes);
+  return getGuardian(services, user, id);
+}
+
+/**
+ * The checks and the write behind `editGuardian`, also used for edits made offline
+ * (`/sync/upload`). Only fields that really change are written, so a change sent twice (a retry
+ * over a weak connection) writes, audits and clears WhatsApp consent once.
+ */
+export async function applyGuardianEdit(
+  services: Services,
+  user: AuthUser,
+  id: string,
+  changes: GuardianEdit,
+): Promise<void> {
   const { db } = services;
   const guardian = await repo.findGuardian(db, { schoolId: user.schoolId, id });
   if (guardian === null) throw notFound('We could not find this parent or guardian.');
@@ -128,13 +155,12 @@ export async function editGuardian(
     }
   }
 
-  const newWhatsappNumber =
-    changes.whatsappPhone !== undefined && changes.whatsappPhone !== guardian.whatsappPhone;
-  await withActor(db, { userId: user.userId }, async (tx) => {
-    await repo.updateGuardian(tx, { schoolId: user.schoolId, id, changes });
-    if (newWhatsappNumber) {
+  const toWrite = realChanges(changes, guardian);
+  if (Object.keys(toWrite).length === 0) return;
+  await withActor(db, actorOf(user), async (tx) => {
+    await repo.updateGuardian(tx, { schoolId: user.schoolId, id, changes: toWrite });
+    if (toWrite.whatsappPhone !== undefined) {
       await repo.clearWhatsappConsent(tx, { schoolId: user.schoolId, guardianId: id });
     }
   });
-  return getGuardian(services, user, id);
 }

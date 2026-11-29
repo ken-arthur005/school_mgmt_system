@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   type guardianLinkCreateSchema,
   type GuardianLinkEdit,
@@ -7,41 +6,29 @@ import {
   type StudentDetail,
   studentDetailSchema,
   type StudentEdit,
-  studentListResponseSchema,
 } from '@school-mgmt/shared';
 import type { z } from 'zod';
 import { api } from '@/lib/api';
+import { useLocal } from '@/lib/sync/use-local';
+import { classStudents, searchStudents, studentDetail } from '@/lib/sync/views';
 import { useSave } from '@/lib/use-save';
 
-export const studentQuery = (id: string) => ({
-  queryKey: ['student', id],
-  queryFn: ({ signal }: { signal: AbortSignal }) =>
-    api(`/students/${id}`, studentDetailSchema, { signal }),
-});
+// Reads come from the copy on this device, so they work without internet. Changes other than
+// guardian contact details still go straight to the API and need a connection.
 
-export const useStudent = (id: string) => useQuery(studentQuery(id));
+export const useStudent = (id: string) =>
+  useLocal((db, photos) => studentDetail(db, id, photos), [id], 'This student');
 
 /** Search by name, admission number or a guardian's phone. Waits for something to search for. */
 export const useStudentSearch = (q: string) =>
-  useQuery({
-    queryKey: ['students', 'search', q],
-    queryFn: ({ signal }) =>
-      api('/students/search', studentListResponseSchema, {
-        method: 'POST',
-        body: { q, pageSize: 25 },
-        signal,
-      }),
-    enabled: q !== '',
-    placeholderData: keepPreviousData,
-  });
+  useLocal(
+    (db, photos) => (q === '' ? Promise.resolve(undefined) : searchStudents(db, q, photos)),
+    [q],
+  );
 
 /** A whole class list (the largest class has well under 100 students). */
 export const useClassStudents = (classId: string) =>
-  useQuery({
-    queryKey: ['students', 'class', classId],
-    queryFn: ({ signal }) =>
-      api(`/students?classId=${classId}&pageSize=100`, studentListResponseSchema, { signal }),
-  });
+  useLocal((db, photos) => classStudents(db, classId, photos), [classId]);
 
 /** A change to one student that answers with their updated profile. */
 function useStudentChange<Input>(

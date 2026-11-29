@@ -119,6 +119,28 @@ describe('audit trail', () => {
   });
 });
 
+describe('sync bookkeeping', () => {
+  test('an update stamps the row with the current transaction, and the audit trail ignores it', async () => {
+    await inRollback(db, async (tx) => {
+      const { guardian } = await mainGuardianOf(tx, 'Ama', 'Asamoah');
+      const [current] = await tx.execute<{ txid: string }>(
+        sql`select pg_current_xact_id()::text as txid`,
+      );
+      const [updated] = await tx
+        .update(guardians)
+        .set({ occupation: 'Sync test occupation' })
+        .where(eq(guardians.id, guardian.id))
+        .returning({ syncTxid: guardians.syncTxid });
+      expect(updated?.syncTxid).toBe(current?.txid);
+      expect(updated?.syncTxid).not.toBe(guardian.syncTxid);
+
+      const [entry] = await tx.select().from(auditLog).where(eq(auditLog.rowId, guardian.id));
+      expect(entry?.oldData).not.toHaveProperty('sync_txid');
+      expect(entry?.newData).not.toHaveProperty('sync_txid');
+    });
+  });
+});
+
 describe('constraints', () => {
   test('a guardian phone must be in +233 form', async () => {
     await inRollback(db, async (tx) => {

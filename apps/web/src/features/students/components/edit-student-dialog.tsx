@@ -127,7 +127,7 @@ export function EditStudentDialog({
                 : copy.nothingChanged
           }
         />
-        <Button type="submit" size="lg" busy={save.isPending}>
+        <Button needsInternet type="submit" size="lg" busy={save.isPending}>
           {copy.save}
         </Button>
       </form>

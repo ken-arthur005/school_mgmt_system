@@ -42,7 +42,7 @@ const ALLOWED: Readonly<Record<StaffRole, readonly Action[]>> = {
   ],
   subject_teacher: ['profile.use', 'students.read'],
   housemaster: ['profile.use', 'students.read', 'guardians.read', 'medical_notes.read'],
-  system_admin: ['profile.use'],
+  system_admin: ['profile.use', 'devices.manage'],
 };
 
 const cases = STAFF_ROLES.flatMap((role) =>

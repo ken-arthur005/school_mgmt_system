@@ -91,11 +91,11 @@ TypeScript everywhere, one pnpm monorepo.
 | Monorepo | pnpm workspaces + Turborepo | Package scope: `@school-mgmt/*` |
 | Staff app | React + Vite SPA, installable PWA | Not Next.js: offline-first, everything behind login |
 | Routing | TanStack Router (file-based, typed) | |
-| Server calls | TanStack Query | Only for online-only actions; most reads come from PowerSync |
+| Server calls | TanStack Query | Only for online-only actions; most reads come from the device's Dexie copy |
 | UI | Tailwind CSS + shadcn/ui | Components live in `apps/web/src/components/ui` and are ours to edit |
 | Forms | react-hook-form + zod (`@hookform/resolvers`) | Schemas imported from `@school-mgmt/shared` |
 | PWA | vite-plugin-pwa (Workbox) | Caches the app shell; prompts for updates |
-| Offline sync | PowerSync | Postgres → SQLite on device for reads; upload queue → our API for writes |
+| Offline sync | Dexie (IndexedDB) + our own sync endpoints | `/sync/pull` → Dexie on device for reads; outbox → `/sync/upload` for writes. See §5 |
 | API | Node + Fastify + zod type provider | Single monolith API |
 | Database | PostgreSQL on Supabase | Supabase also provides Auth and Storage |
 | ORM / migrations | Drizzle ORM + drizzle-kit | Migrations are SQL files, reviewed and committed |
@@ -134,8 +134,6 @@ school_mgmt_system/
 │  ├─ shared/       # zod schemas, types, constants, permissions map, money/phone/date utils
 │  ├─ db/           # Drizzle schema, migrations, seed, DB client, SQL triggers
 │  └─ config/       # shared tsconfig, ESLint and Prettier configs
-├─ infra/
-│  └─ powersync/    # PowerSync sync rules / config
 ├─ docs/
 │  ├─ decisions/    # short architecture decision records (ADRs)
 │  └─ runbooks/     # incident, restore, release checklists
@@ -172,8 +170,8 @@ After any code change, run `pnpm typecheck` and the relevant tests before saying
 
 ```
 Staff device (PWA)
-  ├─ reads  ← local SQLite  ← PowerSync service ← Postgres (replication)
-  └─ writes → local SQLite → PowerSync upload queue → API /sync/upload → domain services → Postgres
+  ├─ reads  ← Dexie (IndexedDB) ← API /sync/pull (only rows the user may see) ← Postgres
+  └─ writes → Dexie + outbox → API /sync/upload → domain services → Postgres
 API (Fastify)
   ├─ online-only endpoints (start Paystack payment, assistant chat, reports, imports)
   ├─ webhooks: Paystack, WhatsApp (signature-verified)
@@ -186,11 +184,15 @@ Parents
 
 ### Offline rules
 
-- **Reads** come from PowerSync's local SQLite. Each user syncs only their slice
-  (a teacher: their classes; the bursar: all fee accounts; and so on), defined in the sync rules.
-  Never sync data a role isn't allowed to see. Sync rules are a security boundary too.
+- **Reads** come from the device's Dexie copy. Each user syncs only the records they may see
+  (a teacher: their classes; the bursar: all fee accounts; and so on), decided by the API's sync
+  scope (`apps/api/src/modules/sync`, built from the same reach rules as every route). Never sync
+  data a role isn't allowed to see: the sync scope is a security boundary too.
+- **Changes reach devices** by transaction: synced tables carry `sync_txid`, and devices pull rows
+  written since the last transaction they saw (never past one still running). Id fingerprints catch
+  rows that enter or leave a person's set without changing.
 - **Writes** are saved locally first, then uploaded. The upload handler on the API must:
-  1. authenticate the user from the PowerSync JWT,
+  1. authenticate the user from their normal sign-in token and registered device (`x-device-id`),
   2. check each operation against an **allow-list of (table, operation, role)**,
   3. route the operation to the **domain service** (e.g. `payments.recordPayment`),
      never apply raw rows blindly,
@@ -204,6 +206,14 @@ Parents
 - **The UI always shows sync state**, e.g. "Saved on this phone. Will send when the internet is back."
 - **Online-only features** (Paystack checkout, assistant, imports, report generation) must say
   clearly when they need a connection, and must not break the rest of the app when offline.
+
+### Why Dexie, not PowerSync (decided 29/11/2026, Sprint 4)
+
+The plan was PowerSync. After comparing it with Dexie and our own sync endpoints, we chose Dexie:
+no extra service or running cost (no PowerSync Cloud, no Supabase IPv4 add-on to self-host); no
+extra company holding student data (Act 843); permissions stay in one place, our API; sync is fully
+tested in CI; a much smaller download for cheap phones; and one school's data is small enough that
+a sync engine isn't needed. Details: `docs/decisions/0002-offline-sync.md`.
 
 ---
 
@@ -314,7 +324,7 @@ Parents
 - **Secrets** live in environment variables, never in the repo. Web env vars (`VITE_*`) are public:
   never put secrets there. Supabase secret/service-role keys are server-only.
 - **Auth:** short-lived JWTs; device PIN unlock on staff phones; remote sign-out for lost phones.
-  On sign-out, clear the local PowerSync database.
+  On sign-out, clear the device's local (Dexie) database.
 - **Rate-limit** auth, one-time-code and assistant endpoints.
 - **Webhooks** (Paystack, WhatsApp) are signature-verified before anything else happens.
 - **Backups:** managed daily backups + a nightly encrypted export. A restore is tested every term.
@@ -431,7 +441,7 @@ with weak signal, without asking anyone?*
 
 `APP_ENV` (`development` | `staging` | `production`), `DATABASE_URL`, `SUPABASE_URL`,
 `SUPABASE_PUBLISHABLE_KEY` (web-safe), `SUPABASE_SECRET_KEY` (server only), `SUPABASE_JWT_SECRET`
-(or JWKS URL), `POWERSYNC_URL`, `POWERSYNC_JWT_*` as required, `PAYSTACK_PUBLIC_KEY`,
+(or JWKS URL), `PAYSTACK_PUBLIC_KEY`,
 `PAYSTACK_SECRET_KEY`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`,
 `WHATSAPP_VERIFY_TOKEN`, `SMS_PROVIDER`, `SMS_API_KEY`, `SMS_SENDER_ID`, `MESSAGING_MODE`,
 `MESSAGING_TEST_ALLOWLIST`, `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL_DEFAULT`,
@@ -507,7 +517,7 @@ at 360 px on a phone-sized viewport, offline behaviour is handled (if it's a sta
   (decisions, non-obvious conventions, things later sprints need), not only at sprint end.
 - **Git/GitHub:** see Golden rule 13. The developer handles all of it.
 - **Ask before:** changing the database schema in a way that drops or renames data, changing a
-  Golden rule, touching production, or changing sync rules or permissions.
+  Golden rule, touching production, or changing the sync scope or permissions.
 - If you notice a bug or risk outside the task, mention it briefly; don't fix it unasked.
 - Don't edit `CLAUDE.md` files unless asked; suggest changes instead when conventions evolve.
   **The one exception** is updating sprint progress in §18, as described below.
@@ -585,11 +595,11 @@ Do the current sprint's work; don't build later-sprint features early unless ask
 - *Done when:* on a phone-sized viewport, a teacher signs in, finds a student and edits a guardian phone.
 
 **Sprint 4: Offline spike**
-- 4-digit PIN unlock on staff devices.
-- PowerSync connected; sync rules per role (teacher: their classes; bursar: all fee accounts).
+- Dexie local store; each role syncs only its records, through our API (teacher: their classes;
+  bursar: all fee accounts).
 - Edit offline → reconnect → change reaches Postgres via `/sync/upload` and domain services.
 - Offline / "saved on this phone" indicator.
-- One-page decision note in `docs/decisions/`: keep PowerSync or fall back to Dexie + custom queue.
+- Decision note: why Dexie instead of PowerSync (`docs/decisions/`).
 - *Done when:* airplane mode → edit → reconnect works reliably 10 times in a row.
 
 **Sprint 5: School setup and data import**
@@ -676,3 +686,6 @@ security per `school_id`, onboarding, billing).
 - Is feeding paid termly or daily? Other regular charges?
 - Does the school run buses?
 - Who approves results and discounts: head, proprietress, or both?
+
+##### maybe later (to be decided)
+- 4-digit PIN unlock on staff devices.

@@ -39,8 +39,12 @@ src/
 - **Transactions** for any multi-row write (billing, payment + allocations, imports, promotions).
 - **Idempotency:** writes coming from devices carry client UUIDs; re-sending the same id must not
   duplicate anything. Paystack references are unique.
-- **`/sync/upload`:** authenticate the PowerSync JWT → check each op against the allow-list of
-  (table, op, role) → route to the domain service → return per-op results. Reject unknown tables/ops.
+- **`/sync/upload`:** the normal sign-in token and registered device (`x-device-id`) → check each
+  op against the allow-list (kind, permission) → route to the domain service → return per-op
+  results (`ok` / `refused`), so one refusal never blocks the rest. Reject unknown kinds.
+- **`/sync/pull`, `/sync/ids`, `/sync/rows`:** what a device may hold is `modules/sync/repo.ts`,
+  built from the same reach rules as every route. It is a security boundary: change it only with
+  the permissions, and test each role's rows.
 - **Webhooks:** verify signatures first using the raw request body (Paystack `x-paystack-signature`
   HMAC-SHA512; WhatsApp `X-Hub-Signature-256` with the app secret). Respond quickly; enqueue
   heavy work to pg-boss.

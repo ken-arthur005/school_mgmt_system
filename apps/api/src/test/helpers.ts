@@ -1,13 +1,13 @@
 import type { Db } from '@school-mgmt/db';
 import { connectTestDb } from '@school-mgmt/db/testing';
-import type { StaffRole } from '@school-mgmt/shared';
+import { DEVICE_HEADER, type StaffRole } from '@school-mgmt/shared';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { buildApp } from '../app';
 import { loadEnv } from '../env';
 import type { PhotoStorage } from '../modules/photos/storage';
-import { API_TEST_DATABASE, TEST_NOW, TEST_SUPABASE_URL } from './constants';
+import { API_TEST_DATABASE, TEST_DEVICE_ID, TEST_NOW, TEST_SUPABASE_URL } from './constants';
 
 const ISSUER = `${TEST_SUPABASE_URL}/auth/v1`;
 const KEY_ID = 'test-key';
@@ -148,4 +148,8 @@ export function lookup(db: Db) {
   };
 }
 
-export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+/** A signed-in request from the test run's registered device (or another device). */
+export const bearer = (token: string, deviceId: string = TEST_DEVICE_ID) => ({
+  authorization: `Bearer ${token}`,
+  [DEVICE_HEADER]: deviceId,
+});

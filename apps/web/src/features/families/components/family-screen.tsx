@@ -45,7 +45,7 @@ function RenameDialog({ family, onClose }: { family: FamilyDetail; onClose: () =
           {(field) => <Input {...field} {...register('name')} maxLength={100} />}
         </Field>
         <FormError message={save.error === null ? undefined : errorMessage(save.error)} />
-        <Button type="submit" size="lg" busy={save.isPending}>
+        <Button needsInternet type="submit" size="lg" busy={save.isPending}>
           {copy.save}
         </Button>
       </form>
@@ -66,6 +66,7 @@ function AddChildDialog({ family, onClose }: { family: FamilyDetail; onClose: ()
           <p className="text-lg font-semibold">{picked.name}</p>
           <FormError message={add.error === null ? undefined : errorMessage(add.error)} />
           <Button
+            needsInternet
             size="lg"
             busy={add.isPending}
             onClick={() => {
@@ -125,6 +126,7 @@ function Family({ family }: { family: FamilyDetail }) {
         actions={
           mayManage && (
             <Button
+              needsInternet
               variant="outline"
               onClick={() => {
                 setDialog('rename');
@@ -142,6 +144,7 @@ function Family({ family }: { family: FamilyDetail }) {
           action={
             mayManage && (
               <Button
+                needsInternet
                 variant="secondary"
                 onClick={() => {
                   setDialog('add');
@@ -170,6 +173,7 @@ function Family({ family }: { family: FamilyDetail }) {
                   />
                   {mayManage && (
                     <Button
+                      needsInternet
                       variant="ghost"
                       size="icon"
                       aria-label={`${copy.remove} ${fullName(child)}`}

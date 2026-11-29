@@ -1,35 +1,47 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  type Action,
-  can,
-  classListResponseSchema,
-  homeSummarySchema,
-  type Me,
-  meSchema,
-  reachFor,
-} from '@school-mgmt/shared';
-import { api } from '@/lib/api';
+import { type Action, can, type Me, meSchema, reachFor } from '@school-mgmt/shared';
+import { api, OfflineError } from '@/lib/api';
+import { localDb, readMeta, writeMeta } from '@/lib/sync/db';
+import { useLocal } from '@/lib/sync/use-local';
+import { classList, homeSummary } from '@/lib/sync/views';
 
+/**
+ * Who is signed in. Asked of the API when online and kept on this device, so the app still opens
+ * (with the right menus) without internet.
+ */
 export const meQuery = {
   queryKey: ['me'],
-  queryFn: ({ signal }: { signal: AbortSignal }) => api('/me', meSchema, { signal }),
+  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Me> => {
+    try {
+      const me = await api('/me', meSchema, { signal });
+      await writeMeta(localDb, 'me', me);
+      return me;
+    } catch (error) {
+      const saved = error instanceof OfflineError ? await readMeta(localDb, 'me') : undefined;
+      if (saved === undefined) throw error;
+      return saved;
+    }
+  },
   staleTime: 5 * 60_000,
 };
 
 export const useMe = () => useQuery(meQuery);
 
-export const useHomeSummary = () =>
-  useQuery({
-    queryKey: ['home'],
-    queryFn: ({ signal }) => api('/home/summary', homeSummarySchema, { signal }),
-  });
+export function useHomeSummary() {
+  const me = useMe().data;
+  return useLocal(
+    (db) => (me === undefined ? Promise.resolve(undefined) : homeSummary(db, me)),
+    [me],
+  );
+}
 
-export const useClasses = (enabled = true) =>
-  useQuery({
-    queryKey: ['classes'],
-    queryFn: ({ signal }) => api('/classes', classListResponseSchema, { signal }),
-    enabled,
-  });
+export function useClasses() {
+  const me = useMe().data;
+  return useLocal(
+    (db) => (me === undefined ? Promise.resolve(undefined) : classList(db, me)),
+    [me],
+  );
+}
 
 /** Whether to show a button. Cosmetic only: the API decides (Golden rule 4). */
 export function useCan(action: Action): boolean {

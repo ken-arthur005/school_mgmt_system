@@ -1,3 +1,4 @@
+import compress from '@fastify/compress';
 import cors from '@fastify/cors';
 import type { Db } from '@school-mgmt/db';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -8,6 +9,7 @@ import {
 } from 'fastify-type-provider-zod';
 import type { JWTVerifyGetKey } from 'jose';
 import type { Env } from './env';
+import { deviceRoutes } from './modules/devices/routes';
 import { guardianRoutes } from './modules/guardians/routes';
 import { familyRoutes } from './modules/families/routes';
 import { healthRoutes } from './modules/health/routes';
@@ -17,6 +19,7 @@ import { photoRoutes } from './modules/photos/routes';
 import type { PhotoStorage } from './modules/photos/storage';
 import { staffRoutes } from './modules/staff/routes';
 import { studentRoutes } from './modules/students/routes';
+import { syncRoutes } from './modules/sync/routes';
 import { registerAuth } from './plugins/auth';
 import { registerErrorHandlers } from './plugins/error-handler';
 
@@ -44,13 +47,17 @@ export async function buildApp(env: Env, deps: AppDeps): Promise<FastifyInstance
   app.setSerializerCompiler(serializerCompiler);
 
   registerErrorHandlers(app);
+  const now = deps.now ?? (() => new Date());
   registerAuth(app, {
     db: deps.db,
     jwks: deps.jwks,
     issuer: `${env.SUPABASE_URL}/auth/v1`,
-    now: deps.now ?? (() => new Date()),
+    now,
   });
 
+  // A device's first download can be the whole school; compressed it is several times smaller
+  // on mobile data. Small answers aren't worth it.
+  await app.register(compress, { global: true, threshold: 1024, encodings: ['br', 'gzip'] });
   // The default list leaves out PATCH and PUT, so browsers would refuse to send edits.
   await app.register(cors, { origin: env.CORS_ORIGINS, methods: ['GET', 'POST', 'PATCH', 'PUT'] });
   await app.register(healthRoutes, { env });
@@ -62,6 +69,8 @@ export async function buildApp(env: Env, deps: AppDeps): Promise<FastifyInstance
   await app.register(familyRoutes, { services });
   await app.register(staffRoutes, { services });
   await app.register(photoRoutes, { services });
+  await app.register(deviceRoutes, { services, now });
+  await app.register(syncRoutes, { services });
 
   return app;
 }

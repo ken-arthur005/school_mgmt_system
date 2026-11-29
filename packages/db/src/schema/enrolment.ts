@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { baseColumns, notArchived, oneOf } from './core';
+import { baseColumns, notArchived, oneOf, syncColumns } from './core';
 import { students } from './people';
 import { academicYears, classes, subjects } from './setup';
 
@@ -20,6 +20,7 @@ export const enrolments = pgTable(
   'enrolments',
   {
     ...baseColumns(),
+    ...syncColumns(),
     studentId: uuid('student_id')
       .notNull()
       .references(() => students.id, { onDelete: 'restrict' }),
@@ -38,6 +39,7 @@ export const enrolments = pgTable(
     }),
   },
   (t) => [
+    index('enrolments_sync_idx').on(t.syncTxid, t.id),
     // Also guarantees the class belongs to the same academic year as the enrolment.
     foreignKey({
       name: 'enrolments_class_year_fk',

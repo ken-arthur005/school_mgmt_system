@@ -10,6 +10,7 @@ const user = (roles: StaffRole[]): AuthUser => ({
   academicYearId: 'y',
   formClassIds: ['form-4a'],
   taughtClassIds: ['form-4a', 'math-5a'],
+  deviceId: null,
 });
 
 describe('studentReach', () => {

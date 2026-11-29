@@ -25,3 +25,14 @@ export const notFound = (message = 'We could not find what you asked for.') =>
 
 export const badRequest = (message: string, details?: unknown) =>
   new ApiError(400, 'validation_error', message, details);
+
+/**
+ * The device was signed out remotely (a lost phone). The app wipes its local copy; signing in
+ * again on that browser registers a new device.
+ */
+export const deviceSignedOut = () =>
+  new ApiError(401, 'device_signed_out', 'This device was signed out. Please sign in again.');
+
+/** The request didn't come from a registered device. The app registers and tries again. */
+export const deviceNotRegistered = () =>
+  new ApiError(401, 'device_not_registered', 'This device needs to be set up again.');

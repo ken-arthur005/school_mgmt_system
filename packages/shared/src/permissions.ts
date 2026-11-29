@@ -26,6 +26,8 @@ export const ACTIONS = [
   'staff.read',
   // Photos of other members of staff (everyone may change their own).
   'staff.photo',
+  // Signing out any device (a lost phone). Everyone may sign out the devices they use.
+  'devices.manage',
   // Money. Kept coarse until fees and payments are built (Sprints 6–7).
   'fees.read',
   'fees.manage',
@@ -67,8 +69,8 @@ const OFFICE: readonly Action[] = [
 
 /** The one place roles get their powers. */
 export const PERMISSIONS: Readonly<Record<StaffRole, readonly Action[]>> = {
-  owner: ['profile.use', ...OFFICE, ...MONEY],
-  head: ['profile.use', ...OFFICE, ...MONEY],
+  owner: ['profile.use', ...OFFICE, ...MONEY, 'devices.manage'],
+  head: ['profile.use', ...OFFICE, ...MONEY, 'devices.manage'],
   admin: ['profile.use', ...OFFICE],
   bursar: ['profile.use', 'students.read', 'guardians.read', 'families.read', ...MONEY],
   class_teacher: [
@@ -82,7 +84,7 @@ export const PERMISSIONS: Readonly<Record<StaffRole, readonly Action[]>> = {
   subject_teacher: ['profile.use', 'students.read'],
   housemaster: ['profile.use', 'students.read', 'guardians.read', 'medical_notes.read'],
   // Settings and user management arrive with the setup screens (Sprint 5).
-  system_admin: ['profile.use'],
+  system_admin: ['profile.use', 'devices.manage'],
 };
 
 /**

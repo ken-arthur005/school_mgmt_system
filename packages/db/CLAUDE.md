@@ -62,4 +62,6 @@ Design decisions and documented exceptions: `docs/decisions/0001-data-model.md`.
   resets and seeds it and refuses any non-localhost URL. Tests that write use `inRollback()`.
   CI runs the same Postgres version as a service container; keep `docker-compose.yml`, `ci.yml` and
   the Supabase project on the same major version.
-- Keep PowerSync sync rules (`infra/powersync/`) in step with schema changes to synced tables.
+- **Synced tables** (sent to devices) carry `syncColumns()` (`sync_txid`) and the `set_sync_txid`
+  trigger (migration 0006). Keep `apps/api/src/modules/sync` and `SYNC_TABLES` /
+  `syncRowSchemas` in `@school-mgmt/shared` in step with schema changes to them.

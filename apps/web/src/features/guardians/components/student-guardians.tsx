@@ -109,10 +109,10 @@ function LinkDialog({ link, onClose }: { link: StudentGuardianLink; onClose: () 
         }}
       />
       <FormError message={error === null ? undefined : errorMessage(error)} />
-      <Button size="lg" busy={edit.isPending} onClick={save}>
+      <Button needsInternet size="lg" busy={edit.isPending} onClick={save}>
         {guardianCopy.save}
       </Button>
-      <Button variant="outline" busy={remove.isPending} onClick={unlink}>
+      <Button needsInternet variant="outline" busy={remove.isPending} onClick={unlink}>
         {copy.remove}
       </Button>
     </Dialog>
@@ -136,6 +136,7 @@ export function StudentGuardians({
       action={
         mayLink && (
           <Button
+            needsInternet
             variant="secondary"
             className="print:hidden"
             onClick={() => {
@@ -185,6 +186,7 @@ export function StudentGuardians({
                     </a>
                     {mayLink && (
                       <Button
+                        needsInternet
                         variant="ghost"
                         size="icon"
                         aria-label={`${studentCopy.manage}: ${fullName(guardian)}`}

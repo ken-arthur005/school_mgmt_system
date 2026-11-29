@@ -79,6 +79,22 @@ the file too.
 2. Redeploy the API.
 3. Open the Worker URL on a phone, sign in, and open a student.
 
+## Sprint 4 changes (offline sync, devices, installable app)
+
+- **Migrations first.** `0005` and `0006` (devices, `sync_txid`) must be applied before the API
+  code that uses them. On Supabase dev they were applied on 29/11/2026.
+- **API and web go together.** From Sprint 4 every signed-in API call must come from a registered
+  device (`x-device-id`). An old web build gets "This device needs to be set up again" until the
+  new web build is live, so push both at once (one push to `main` deploys both).
+- **No new environment variables.**
+- **The installable app.** The build now writes `sw.js` (the service worker) and
+  `manifest.webmanifest`. After a deploy, open phones show "A new version of the app is ready"
+  with an **Update now** button. Icons are made with `pnpm --filter @school-mgmt/web icons` from
+  the crest in `docs/design/` and committed in `apps/web/public/brand/`.
+- **Check after deploying:** sign in on a phone, wait for "All saved", switch on airplane mode,
+  change a parent's phone, switch it off again, and see "All saved" and the new number on another
+  device.
+
 ## If something goes wrong
 
 | What you see                                                                     | Cause and fix                                                                                                                                                                                                                           |
@@ -88,3 +104,5 @@ the file too.
 | Blank page; console says `Invalid web environment`                               | A `VITE_` value is missing from the **build** variables. Add it and retry the build.                                                                                                                                                    |
 | Page says "We can’t reach the school server"                                     | Open `<api-url>/health` directly. If that fails, check the Render logs. If it works directly but not from the page, the browser blocked it: `CORS_ORIGINS` must match the page's address exactly (`https://`, host, no trailing slash). |
 | First load takes ~30 seconds                                                     | Free Render instances sleep when idle and need time to wake up.                                                                                                                                                                         |
+| Sign-in fails with "We could not sign you in" right after the password was right | The device couldn't register (`POST /devices`): the web build is newer than the API, or `CORS_ORIGINS` is wrong. Deploy both, then check `/health`.                                                                                     |
+| A phone says "Getting your records ready…" for ever                              | It needs the internet for its first download. Check `/health`; on free Render, wait for the API to wake up.                                                                                                                             |

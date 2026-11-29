@@ -4,6 +4,8 @@ import {
   idParamsSchema,
   PHOTO_CONTENT_TYPE,
   PHOTO_MAX_BYTES,
+  photoLinksRequestSchema,
+  photoLinksResponseSchema,
   photoResponseSchema,
 } from '@school-mgmt/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -60,6 +62,25 @@ export const photoRoutes: FastifyPluginAsyncZod<{ services: Services }> = (app, 
     '/me/photo/remove',
     { config: { permission: 'profile.use' }, schema: { response } },
     (request) => service.removePhoto(services, authOf(request), { kind: 'me' }),
+  );
+
+  // POST so the list of people travels in the body, not the URL. Who may see whom is decided in
+  // the service, so any signed-in user may ask.
+  app.post(
+    '/photos/links',
+    {
+      config: { permission: 'profile.use' },
+      schema: {
+        body: photoLinksRequestSchema,
+        response: {
+          200: photoLinksResponseSchema,
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+          403: errorResponseSchema,
+        },
+      },
+    },
+    (request) => service.linksFor(services, authOf(request), request.body),
   );
 
   return Promise.resolve();

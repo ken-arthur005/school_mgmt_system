@@ -1,3 +1,4 @@
+import type { Actor } from '@school-mgmt/db';
 import { type Action, reachFor, type StaffRole } from '@school-mgmt/shared';
 
 /** The signed-in staff member, loaded once per request by the auth plugin. */
@@ -12,7 +13,15 @@ export interface AuthUser {
   formClassIds: string[];
   /** This year's classes where they teach a subject (only loaded for subject teachers). */
   taughtClassIds: string[];
+  /** The registered device the request came from. Null only on `POST /devices`, which registers it. */
+  deviceId: string | null;
 }
+
+/** Who made a change, for the audit trail: the user and the device. */
+export const actorOf = (user: AuthUser): Actor => ({
+  userId: user.userId,
+  deviceId: user.deviceId,
+});
 
 /**
  * Which students an action reaches for this user:

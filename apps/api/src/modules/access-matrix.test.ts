@@ -37,6 +37,8 @@ let asamoahFamilyId: string;
 const NEW_NOTE_ID = '0190a0a0-0000-7000-8000-00000000a001';
 const NEW_LINK_ID = '0190a0a0-0000-7000-8000-00000000a002';
 const NEW_FAMILY_ID = '0190a0a0-0000-7000-8000-00000000a003';
+// Registered by every role in turn, then signed out remotely (so it comes after both).
+const MATRIX_DEVICE_ID = '0190a0a0-0000-7000-8000-00000000a004';
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
 
 beforeAll(async () => {
@@ -314,6 +316,66 @@ const ENDPOINTS: readonly Endpoint[] = [
     url: () => `/guardians/${akosuaId}`,
     body: { occupation: 'Trader' },
     allowed: [...EDITORS, 'class_teacher'],
+  },
+  {
+    name: 'POST /devices',
+    method: 'POST',
+    url: () => '/devices',
+    body: { id: MATRIX_DEVICE_ID, label: 'Matrix test device' },
+    allowed: WHO,
+  },
+  { name: 'GET /devices', method: 'GET', url: () => '/devices', allowed: WHO },
+  {
+    // Last used by system_admin (the last role to register it), so others may not sign it out.
+    name: 'POST /devices/:id/sign-out (someone else’s)',
+    method: 'POST',
+    url: () => `/devices/${MATRIX_DEVICE_ID}/sign-out`,
+    allowed: ['owner', 'head', 'system_admin'],
+  },
+  // Sync answers every signed-in user; what it returns or accepts depends on their reach.
+  {
+    name: 'POST /sync/pull',
+    method: 'POST',
+    url: () => '/sync/pull',
+    body: { cursors: {} },
+    allowed: WHO,
+  },
+  {
+    name: 'POST /sync/ids',
+    method: 'POST',
+    url: () => '/sync/ids',
+    body: { table: 'students' },
+    allowed: WHO,
+  },
+  {
+    name: 'POST /sync/rows',
+    method: 'POST',
+    url: () => '/sync/rows',
+    body: () => ({ table: 'students', ids: [kwameId] }),
+    allowed: WHO,
+  },
+  {
+    name: 'POST /sync/upload',
+    method: 'POST',
+    url: () => '/sync/upload',
+    body: () => ({
+      ops: [
+        {
+          id: '0190a0a0-0000-7000-8000-00000000a005',
+          kind: 'guardian_edit',
+          rowId: akosuaId,
+          changes: { occupation: 'Trader' },
+        },
+      ],
+    }),
+    allowed: WHO,
+  },
+  {
+    name: 'POST /photos/links',
+    method: 'POST',
+    url: () => '/photos/links',
+    body: () => ({ items: [{ kind: 'student', id: kwameId }] }),
+    allowed: WHO,
   },
 ];
 

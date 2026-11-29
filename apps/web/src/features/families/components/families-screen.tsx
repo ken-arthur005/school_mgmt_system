@@ -39,6 +39,7 @@ function NewFamilyDialog({ onClose }: { onClose: () => void }) {
           <p className="text-lg font-semibold">{picked.name}</p>
           <FormError message={create.error === null ? undefined : errorMessage(create.error)} />
           <Button
+            needsInternet
             size="lg"
             busy={create.isPending}
             onClick={() => {
@@ -86,6 +87,7 @@ export function FamiliesScreen() {
         actions={
           mayManage && (
             <Button
+              needsInternet
               onClick={() => {
                 setCreating(true);
               }}

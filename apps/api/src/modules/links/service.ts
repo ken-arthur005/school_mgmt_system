@@ -1,6 +1,6 @@
 import { type Tx, withActor } from '@school-mgmt/db';
 import type { GuardianLinkCreate, GuardianLinkEdit, StudentDetail } from '@school-mgmt/shared';
-import type { AuthUser } from '../../access';
+import { actorOf, type AuthUser } from '../../access';
 import { ApiError, notFound } from '../../plugins/errors';
 import type { Services } from '../../services';
 import { findGuardian } from '../guardians/repo';
@@ -64,7 +64,7 @@ export async function addLink(
   await studentToChange(services, user, studentId, 'guardians.link');
   const { schoolId } = user;
 
-  await withActor(services.db, { userId: user.userId }, async (tx) => {
+  await withActor(services.db, actorOf(user), async (tx) => {
     await repo.lockStudent(tx, studentId);
     const saved = await repo.findLink(tx, { schoolId, id: body.linkId });
     if (saved !== null) {
@@ -112,7 +112,7 @@ async function changeLink(
   });
   await studentToChange(services, user, studentId, 'guardians.link');
 
-  await withActor(services.db, { userId: user.userId }, async (tx) => {
+  await withActor(services.db, actorOf(user), async (tx) => {
     await repo.lockStudent(tx, studentId);
     // Read again now the student is locked: it may have just changed.
     const link = await repo.findLink(tx, { schoolId, id: linkId });

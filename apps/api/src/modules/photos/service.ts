@@ -1,11 +1,18 @@
 import { type Tx, withActor } from '@school-mgmt/db';
-import { type PhotoResponse, uuidv7 } from '@school-mgmt/shared';
-import { type AuthUser, studentReach } from '../../access';
+import {
+  type PhotoLinksRequest,
+  type PhotoLinksResponse,
+  type PhotoResponse,
+  uuidv7,
+} from '@school-mgmt/shared';
+import { actorOf, type AuthUser, studentReach } from '../../access';
 import { ApiError, badRequest, forbidden, notFound } from '../../plugins/errors';
 import { photoLinks, type Services } from '../../services';
 import * as guardians from '../guardians/repo';
 import * as staff from '../staff/repo';
 import { studentToChange } from '../students/service';
+import { rowsByIds } from '../sync/repo';
+import { whereFor } from '../sync/service';
 import * as repo from './repo';
 
 export type PhotoKind = 'student' | 'guardian' | 'staff';
@@ -52,7 +59,7 @@ async function ownerOf(services: Services, user: AuthUser, target: PhotoTarget):
 }
 
 async function save(services: Services, user: AuthUser, owner: Owner, path: string | null) {
-  await withActor(services.db, { userId: user.userId }, (tx: Tx) =>
+  await withActor(services.db, actorOf(user), (tx: Tx) =>
     repo.setPhotoPath(tx, { schoolId: user.schoolId, ...owner, path }),
   );
 }
@@ -89,4 +96,34 @@ export async function removePhoto(
   const owner = await ownerOf(services, user, target);
   await save(services, user, owner, null);
   return { photoUrl: null };
+}
+
+/**
+ * Links for the photos of students and guardians the caller may see, for screens drawn from the
+ * device's offline copy. Anyone out of reach, or without a photo, is simply left out.
+ */
+export async function linksFor(
+  services: Services,
+  user: AuthUser,
+  body: PhotoLinksRequest,
+): Promise<PhotoLinksResponse> {
+  const paths = new Map<string, string>();
+  for (const [kind, table] of [
+    ['student', 'students'],
+    ['guardian', 'guardians'],
+  ] as const) {
+    const ids = body.items.filter((item) => item.kind === kind).map((item) => item.id);
+    const where = ids.length === 0 ? null : whereFor(user, table);
+    if (where === null) continue;
+    for (const row of await rowsByIds(services.db, { table, where, ids })) {
+      if (typeof row.photo_path === 'string') paths.set(String(row.id), row.photo_path);
+    }
+  }
+  const link = await photoLinks(services, [...paths.values()]);
+  return {
+    links: [...paths].flatMap(([id, path]) => {
+      const url = link(path);
+      return url === null ? [] : [{ id, url }];
+    }),
+  };
 }
