@@ -1,5 +1,7 @@
 import type { StaffRole } from '@school-mgmt/shared';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { MATRIX_TEST_DATABASE } from '../test/constants';
 import { bearer, lookup, signToken, startTestApp, type TestContext } from '../test/helpers';
 
 // Every endpoint × every role. The people are seed fixtures:
@@ -33,16 +35,31 @@ let akuaId: string;
 let abenaKuffourId: string;
 let kofiStaffId: string;
 let asamoahFamilyId: string;
+let levelIds: string[];
 
 const NEW_NOTE_ID = '0190a0a0-0000-7000-8000-00000000a001';
 const NEW_LINK_ID = '0190a0a0-0000-7000-8000-00000000a002';
 const NEW_FAMILY_ID = '0190a0a0-0000-7000-8000-00000000a003';
 // Registered by every role in turn, then signed out remotely (so it comes after both).
 const MATRIX_DEVICE_ID = '0190a0a0-0000-7000-8000-00000000a004';
+// Setup changes are made to a year far ahead, so they touch nobody's classes.
+const NEW_YEAR_ID = '0190a0a0-0000-7000-8000-00000000a006';
+const NEW_LEVEL_ID = '0190a0a0-0000-7000-8000-00000000a007';
+const NEW_SUBJECT_ID = '0190a0a0-0000-7000-8000-00000000a008';
+const NEW_CLASS_ID = '0190a0a0-0000-7000-8000-00000000a009';
+const NEW_YEAR = { name: '2040/2041', startsOn: '2040-09-03', endsOn: '2041-07-19' };
+const NEW_TERM = {
+  startsOn: '2040-09-03',
+  endsOn: '2040-12-14',
+  midTermBreakStartsOn: null,
+  midTermBreakEndsOn: null,
+};
+const NEW_LEVEL = { code: 'SHS1', name: 'SHS 1', stage: 'jhs' };
+const NEW_SUBJECT = { code: 'CHESS', name: 'Chess', electiveGroup: null };
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
 
 beforeAll(async () => {
-  ctx = await startTestApp();
+  ctx = await startTestApp(MATRIX_TEST_DATABASE);
   const find = lookup(ctx.db);
   const userIds: Record<Who, string> = {
     owner: await find.userWithOnlyRole('owner'),
@@ -65,6 +82,10 @@ beforeAll(async () => {
   abenaKuffourId = await find.guardian('Abena', 'Kuffour');
   kofiStaffId = await find.staff('Kofi', 'Darkwa');
   asamoahFamilyId = await find.family('Asamoah family');
+  const levels = await ctx.db.execute<{ id: string }>(
+    sql`select id from levels order by sort_order`,
+  );
+  levelIds = levels.map((row) => row.id);
 });
 
 afterAll(async () => {
@@ -98,7 +119,179 @@ const PHOTO_EDITORS: readonly Who[] = [...EDITORS, 'class_teacher'];
 /** The system admin login has no staff record, so it has no photo of its own to change. */
 const NO_STAFF_RECORD: readonly Who[] = ['system_admin'];
 
+const MANAGERS: readonly Who[] = ['owner', 'head', 'system_admin'];
+
+/** In this order each change finds what the one before it made, for every role in turn. */
+const SETUP_ENDPOINTS: readonly Endpoint[] = [
+  { name: 'GET /setup/years', method: 'GET', url: () => '/setup/years', allowed: EDITORS },
+  { name: 'GET /setup/levels', method: 'GET', url: () => '/setup/levels', allowed: EDITORS },
+  { name: 'GET /setup/subjects', method: 'GET', url: () => '/setup/subjects', allowed: EDITORS },
+  {
+    name: 'POST /setup/years',
+    method: 'POST',
+    url: () => '/setup/years',
+    body: { id: NEW_YEAR_ID, ...NEW_YEAR },
+    allowed: MANAGERS,
+  },
+  {
+    name: 'PATCH /setup/years/:id',
+    method: 'PATCH',
+    url: () => `/setup/years/${NEW_YEAR_ID}`,
+    body: NEW_YEAR,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'PUT /setup/years/:id/terms/:number',
+    method: 'PUT',
+    url: () => `/setup/years/${NEW_YEAR_ID}/terms/1`,
+    body: NEW_TERM,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /setup/years/:id/terms/:number/archive',
+    method: 'POST',
+    url: () => `/setup/years/${NEW_YEAR_ID}/terms/1/archive`,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /setup/years/:id/archive',
+    method: 'POST',
+    url: () => `/setup/years/${NEW_YEAR_ID}/archive`,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /setup/years/:id/restore',
+    method: 'POST',
+    url: () => `/setup/years/${NEW_YEAR_ID}/restore`,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /setup/levels',
+    method: 'POST',
+    url: () => '/setup/levels',
+    body: { id: NEW_LEVEL_ID, ...NEW_LEVEL },
+    allowed: MANAGERS,
+  },
+  {
+    name: 'PATCH /setup/levels/:id',
+    method: 'PATCH',
+    url: () => `/setup/levels/${NEW_LEVEL_ID}`,
+    body: NEW_LEVEL,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'PUT /setup/levels/order',
+    method: 'PUT',
+    url: () => '/setup/levels/order',
+    body: () => ({ ids: [...levelIds, NEW_LEVEL_ID] }),
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /setup/levels/:id/archive',
+    method: 'POST',
+    url: () => `/setup/levels/${NEW_LEVEL_ID}/archive`,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /setup/levels/:id/restore',
+    method: 'POST',
+    url: () => `/setup/levels/${NEW_LEVEL_ID}/restore`,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /setup/subjects',
+    method: 'POST',
+    url: () => '/setup/subjects',
+    body: { id: NEW_SUBJECT_ID, ...NEW_SUBJECT },
+    allowed: MANAGERS,
+  },
+  {
+    name: 'PATCH /setup/subjects/:id',
+    method: 'PATCH',
+    url: () => `/setup/subjects/${NEW_SUBJECT_ID}`,
+    body: NEW_SUBJECT,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /setup/subjects/:id/archive',
+    method: 'POST',
+    url: () => `/setup/subjects/${NEW_SUBJECT_ID}/archive`,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /setup/subjects/:id/restore',
+    method: 'POST',
+    url: () => `/setup/subjects/${NEW_SUBJECT_ID}/restore`,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'GET /setup/classes',
+    method: 'GET',
+    url: () => `/setup/classes?yearId=${NEW_YEAR_ID}`,
+    allowed: EDITORS,
+  },
+  {
+    name: 'POST /setup/classes',
+    method: 'POST',
+    url: () => '/setup/classes',
+    body: {
+      id: NEW_CLASS_ID,
+      academicYearId: NEW_YEAR_ID,
+      levelId: NEW_LEVEL_ID,
+      stream: null,
+    },
+    allowed: EDITORS,
+  },
+  {
+    name: 'PATCH /setup/classes/:id',
+    method: 'PATCH',
+    url: () => `/setup/classes/${NEW_CLASS_ID}`,
+    body: { stream: 'A' },
+    allowed: EDITORS,
+  },
+  {
+    name: 'POST /setup/classes/:id/archive',
+    method: 'POST',
+    url: () => `/setup/classes/${NEW_CLASS_ID}/archive`,
+    allowed: EDITORS,
+  },
+  {
+    name: 'POST /setup/classes/:id/restore',
+    method: 'POST',
+    url: () => `/setup/classes/${NEW_CLASS_ID}/restore`,
+    allowed: EDITORS,
+  },
+  {
+    name: 'PUT /setup/levels/:id/subjects',
+    method: 'PUT',
+    url: () => `/setup/levels/${NEW_LEVEL_ID}/subjects`,
+    body: { academicYearId: NEW_YEAR_ID, subjectIds: [NEW_SUBJECT_ID] },
+    allowed: EDITORS,
+  },
+  {
+    name: 'GET /setup/classes/:id',
+    method: 'GET',
+    url: () => `/setup/classes/${NEW_CLASS_ID}`,
+    allowed: EDITORS,
+  },
+  {
+    name: 'PUT /setup/classes/:id/form-teacher',
+    method: 'PUT',
+    url: () => `/setup/classes/${NEW_CLASS_ID}/form-teacher`,
+    body: { staffId: null },
+    allowed: EDITORS,
+  },
+  {
+    name: 'PUT /setup/classes/:id/teachers',
+    method: 'PUT',
+    url: () => `/setup/classes/${NEW_CLASS_ID}/teachers`,
+    body: { subjects: [{ subjectId: NEW_SUBJECT_ID, staffIds: [] }] },
+    allowed: EDITORS,
+  },
+];
+
 const ENDPOINTS: readonly Endpoint[] = [
+  ...SETUP_ENDPOINTS,
   { name: 'GET /me', method: 'GET', url: () => '/me', allowed: WHO },
   { name: 'GET /home/summary', method: 'GET', url: () => '/home/summary', allowed: WHO },
   {

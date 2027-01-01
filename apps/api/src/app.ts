@@ -17,6 +17,7 @@ import { linkRoutes } from './modules/links/routes';
 import { meRoutes } from './modules/me/routes';
 import { photoRoutes } from './modules/photos/routes';
 import type { PhotoStorage } from './modules/photos/storage';
+import { setupRoutes } from './modules/setup/routes';
 import { staffRoutes } from './modules/staff/routes';
 import { studentRoutes } from './modules/students/routes';
 import { syncRoutes } from './modules/sync/routes';
@@ -71,6 +72,7 @@ export async function buildApp(env: Env, deps: AppDeps): Promise<FastifyInstance
   await app.register(photoRoutes, { services });
   await app.register(deviceRoutes, { services, now });
   await app.register(syncRoutes, { services });
+  await app.register(setupRoutes, { services, now });
 
   return app;
 }

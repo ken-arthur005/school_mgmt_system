@@ -20,9 +20,17 @@ import { Route as AppClassesClassIdRouteImport } from './routes/_app/classes.$cl
 import { Route as AppFamiliesIndexRouteImport } from './routes/_app/families.index'
 import { Route as AppFamiliesFamilyIdRouteImport } from './routes/_app/families.$familyId'
 import { Route as AppGuardiansGuardianIdRouteImport } from './routes/_app/guardians.$guardianId'
+import { Route as AppSetupIndexRouteImport } from './routes/_app/setup.index'
+import { Route as AppSetupClassesRouteImport } from './routes/_app/setup.classes'
+import { Route as AppSetupLevelsRouteImport } from './routes/_app/setup.levels'
+import { Route as AppSetupSubjectsRouteImport } from './routes/_app/setup.subjects'
 import { Route as AppStaffIndexRouteImport } from './routes/_app/staff.index'
 import { Route as AppStaffStaffIdRouteImport } from './routes/_app/staff.$staffId'
 import { Route as AppStudentsStudentIdRouteImport } from './routes/_app/students.$studentId'
+import { Route as AppSetupTeachersIndexRouteImport } from './routes/_app/setup.teachers.index'
+import { Route as AppSetupTeachersClassIdRouteImport } from './routes/_app/setup.teachers.$classId'
+import { Route as AppSetupYearsIndexRouteImport } from './routes/_app/setup.years.index'
+import { Route as AppSetupYearsYearIdRouteImport } from './routes/_app/setup.years.$yearId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -78,6 +86,26 @@ const AppGuardiansGuardianIdRoute = AppGuardiansGuardianIdRouteImport.update({
   path: '/guardians/$guardianId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSetupIndexRoute = AppSetupIndexRouteImport.update({
+  id: '/setup/',
+  path: '/setup/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSetupClassesRoute = AppSetupClassesRouteImport.update({
+  id: '/setup/classes',
+  path: '/setup/classes',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSetupLevelsRoute = AppSetupLevelsRouteImport.update({
+  id: '/setup/levels',
+  path: '/setup/levels',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSetupSubjectsRoute = AppSetupSubjectsRouteImport.update({
+  id: '/setup/subjects',
+  path: '/setup/subjects',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppStaffIndexRoute = AppStaffIndexRouteImport.update({
   id: '/staff/',
   path: '/staff/',
@@ -93,6 +121,26 @@ const AppStudentsStudentIdRoute = AppStudentsStudentIdRouteImport.update({
   path: '/students/$studentId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSetupTeachersIndexRoute = AppSetupTeachersIndexRouteImport.update({
+  id: '/setup/teachers/',
+  path: '/setup/teachers/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSetupTeachersClassIdRoute = AppSetupTeachersClassIdRouteImport.update({
+  id: '/setup/teachers/$classId',
+  path: '/setup/teachers/$classId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSetupYearsIndexRoute = AppSetupYearsIndexRouteImport.update({
+  id: '/setup/years/',
+  path: '/setup/years/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSetupYearsYearIdRoute = AppSetupYearsYearIdRouteImport.update({
+  id: '/setup/years/$yearId',
+  path: '/setup/years/$yearId',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -103,11 +151,19 @@ export interface FileRoutesByFullPath {
   '/classes/$classId': typeof AppClassesClassIdRoute
   '/families/$familyId': typeof AppFamiliesFamilyIdRoute
   '/guardians/$guardianId': typeof AppGuardiansGuardianIdRoute
+  '/setup/classes': typeof AppSetupClassesRoute
+  '/setup/levels': typeof AppSetupLevelsRoute
+  '/setup/subjects': typeof AppSetupSubjectsRoute
   '/staff/$staffId': typeof AppStaffStaffIdRoute
   '/students/$studentId': typeof AppStudentsStudentIdRoute
   '/classes/': typeof AppClassesIndexRoute
   '/families/': typeof AppFamiliesIndexRoute
+  '/setup/': typeof AppSetupIndexRoute
   '/staff/': typeof AppStaffIndexRoute
+  '/setup/teachers/$classId': typeof AppSetupTeachersClassIdRoute
+  '/setup/years/$yearId': typeof AppSetupYearsYearIdRoute
+  '/setup/teachers/': typeof AppSetupTeachersIndexRoute
+  '/setup/years/': typeof AppSetupYearsIndexRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
@@ -118,11 +174,19 @@ export interface FileRoutesByTo {
   '/classes/$classId': typeof AppClassesClassIdRoute
   '/families/$familyId': typeof AppFamiliesFamilyIdRoute
   '/guardians/$guardianId': typeof AppGuardiansGuardianIdRoute
+  '/setup/classes': typeof AppSetupClassesRoute
+  '/setup/levels': typeof AppSetupLevelsRoute
+  '/setup/subjects': typeof AppSetupSubjectsRoute
   '/staff/$staffId': typeof AppStaffStaffIdRoute
   '/students/$studentId': typeof AppStudentsStudentIdRoute
   '/classes': typeof AppClassesIndexRoute
   '/families': typeof AppFamiliesIndexRoute
+  '/setup': typeof AppSetupIndexRoute
   '/staff': typeof AppStaffIndexRoute
+  '/setup/teachers/$classId': typeof AppSetupTeachersClassIdRoute
+  '/setup/years/$yearId': typeof AppSetupYearsYearIdRoute
+  '/setup/teachers': typeof AppSetupTeachersIndexRoute
+  '/setup/years': typeof AppSetupYearsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -135,11 +199,19 @@ export interface FileRoutesById {
   '/_app/classes/$classId': typeof AppClassesClassIdRoute
   '/_app/families/$familyId': typeof AppFamiliesFamilyIdRoute
   '/_app/guardians/$guardianId': typeof AppGuardiansGuardianIdRoute
+  '/_app/setup/classes': typeof AppSetupClassesRoute
+  '/_app/setup/levels': typeof AppSetupLevelsRoute
+  '/_app/setup/subjects': typeof AppSetupSubjectsRoute
   '/_app/staff/$staffId': typeof AppStaffStaffIdRoute
   '/_app/students/$studentId': typeof AppStudentsStudentIdRoute
   '/_app/classes/': typeof AppClassesIndexRoute
   '/_app/families/': typeof AppFamiliesIndexRoute
+  '/_app/setup/': typeof AppSetupIndexRoute
   '/_app/staff/': typeof AppStaffIndexRoute
+  '/_app/setup/teachers/$classId': typeof AppSetupTeachersClassIdRoute
+  '/_app/setup/years/$yearId': typeof AppSetupYearsYearIdRoute
+  '/_app/setup/teachers/': typeof AppSetupTeachersIndexRoute
+  '/_app/setup/years/': typeof AppSetupYearsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -152,11 +224,19 @@ export interface FileRouteTypes {
     | '/classes/$classId'
     | '/families/$familyId'
     | '/guardians/$guardianId'
+    | '/setup/classes'
+    | '/setup/levels'
+    | '/setup/subjects'
     | '/staff/$staffId'
     | '/students/$studentId'
     | '/classes/'
     | '/families/'
+    | '/setup/'
     | '/staff/'
+    | '/setup/teachers/$classId'
+    | '/setup/years/$yearId'
+    | '/setup/teachers/'
+    | '/setup/years/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
@@ -167,11 +247,19 @@ export interface FileRouteTypes {
     | '/classes/$classId'
     | '/families/$familyId'
     | '/guardians/$guardianId'
+    | '/setup/classes'
+    | '/setup/levels'
+    | '/setup/subjects'
     | '/staff/$staffId'
     | '/students/$studentId'
     | '/classes'
     | '/families'
+    | '/setup'
     | '/staff'
+    | '/setup/teachers/$classId'
+    | '/setup/years/$yearId'
+    | '/setup/teachers'
+    | '/setup/years'
   id:
     | '__root__'
     | '/_app'
@@ -183,11 +271,19 @@ export interface FileRouteTypes {
     | '/_app/classes/$classId'
     | '/_app/families/$familyId'
     | '/_app/guardians/$guardianId'
+    | '/_app/setup/classes'
+    | '/_app/setup/levels'
+    | '/_app/setup/subjects'
     | '/_app/staff/$staffId'
     | '/_app/students/$studentId'
     | '/_app/classes/'
     | '/_app/families/'
+    | '/_app/setup/'
     | '/_app/staff/'
+    | '/_app/setup/teachers/$classId'
+    | '/_app/setup/years/$yearId'
+    | '/_app/setup/teachers/'
+    | '/_app/setup/years/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -274,6 +370,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGuardiansGuardianIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/setup/': {
+      id: '/_app/setup/'
+      path: '/setup'
+      fullPath: '/setup/'
+      preLoaderRoute: typeof AppSetupIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/setup/classes': {
+      id: '/_app/setup/classes'
+      path: '/setup/classes'
+      fullPath: '/setup/classes'
+      preLoaderRoute: typeof AppSetupClassesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/setup/levels': {
+      id: '/_app/setup/levels'
+      path: '/setup/levels'
+      fullPath: '/setup/levels'
+      preLoaderRoute: typeof AppSetupLevelsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/setup/subjects': {
+      id: '/_app/setup/subjects'
+      path: '/setup/subjects'
+      fullPath: '/setup/subjects'
+      preLoaderRoute: typeof AppSetupSubjectsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/staff/': {
       id: '/_app/staff/'
       path: '/staff'
@@ -295,6 +419,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStudentsStudentIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/setup/teachers/': {
+      id: '/_app/setup/teachers/'
+      path: '/setup/teachers'
+      fullPath: '/setup/teachers/'
+      preLoaderRoute: typeof AppSetupTeachersIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/setup/teachers/$classId': {
+      id: '/_app/setup/teachers/$classId'
+      path: '/setup/teachers/$classId'
+      fullPath: '/setup/teachers/$classId'
+      preLoaderRoute: typeof AppSetupTeachersClassIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/setup/years/': {
+      id: '/_app/setup/years/'
+      path: '/setup/years'
+      fullPath: '/setup/years/'
+      preLoaderRoute: typeof AppSetupYearsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/setup/years/$yearId': {
+      id: '/_app/setup/years/$yearId'
+      path: '/setup/years/$yearId'
+      fullPath: '/setup/years/$yearId'
+      preLoaderRoute: typeof AppSetupYearsYearIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -306,11 +458,19 @@ interface AppRouteChildren {
   AppClassesClassIdRoute: typeof AppClassesClassIdRoute
   AppFamiliesFamilyIdRoute: typeof AppFamiliesFamilyIdRoute
   AppGuardiansGuardianIdRoute: typeof AppGuardiansGuardianIdRoute
+  AppSetupClassesRoute: typeof AppSetupClassesRoute
+  AppSetupLevelsRoute: typeof AppSetupLevelsRoute
+  AppSetupSubjectsRoute: typeof AppSetupSubjectsRoute
   AppStaffStaffIdRoute: typeof AppStaffStaffIdRoute
   AppStudentsStudentIdRoute: typeof AppStudentsStudentIdRoute
   AppClassesIndexRoute: typeof AppClassesIndexRoute
   AppFamiliesIndexRoute: typeof AppFamiliesIndexRoute
+  AppSetupIndexRoute: typeof AppSetupIndexRoute
   AppStaffIndexRoute: typeof AppStaffIndexRoute
+  AppSetupTeachersClassIdRoute: typeof AppSetupTeachersClassIdRoute
+  AppSetupYearsYearIdRoute: typeof AppSetupYearsYearIdRoute
+  AppSetupTeachersIndexRoute: typeof AppSetupTeachersIndexRoute
+  AppSetupYearsIndexRoute: typeof AppSetupYearsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -321,11 +481,19 @@ const AppRouteChildren: AppRouteChildren = {
   AppClassesClassIdRoute: AppClassesClassIdRoute,
   AppFamiliesFamilyIdRoute: AppFamiliesFamilyIdRoute,
   AppGuardiansGuardianIdRoute: AppGuardiansGuardianIdRoute,
+  AppSetupClassesRoute: AppSetupClassesRoute,
+  AppSetupLevelsRoute: AppSetupLevelsRoute,
+  AppSetupSubjectsRoute: AppSetupSubjectsRoute,
   AppStaffStaffIdRoute: AppStaffStaffIdRoute,
   AppStudentsStudentIdRoute: AppStudentsStudentIdRoute,
   AppClassesIndexRoute: AppClassesIndexRoute,
   AppFamiliesIndexRoute: AppFamiliesIndexRoute,
+  AppSetupIndexRoute: AppSetupIndexRoute,
   AppStaffIndexRoute: AppStaffIndexRoute,
+  AppSetupTeachersClassIdRoute: AppSetupTeachersClassIdRoute,
+  AppSetupYearsYearIdRoute: AppSetupYearsYearIdRoute,
+  AppSetupTeachersIndexRoute: AppSetupTeachersIndexRoute,
+  AppSetupYearsIndexRoute: AppSetupYearsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

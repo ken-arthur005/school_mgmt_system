@@ -1,5 +1,6 @@
 import type {
   EmploymentType,
+  LevelStage,
   Relationship,
   Religion,
   Sex,
@@ -47,6 +48,14 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   subject_teacher: 'Subject teacher',
   housemaster: 'Housemaster',
   system_admin: 'System administrator',
+};
+
+export const STAGE_LABELS: Record<LevelStage, string> = {
+  creche: 'Creche',
+  nursery: 'Nursery',
+  kindergarten: 'Kindergarten',
+  primary: 'Primary',
+  jhs: 'JHS',
 };
 
 export const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {

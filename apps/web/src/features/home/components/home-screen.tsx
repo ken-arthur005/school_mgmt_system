@@ -1,10 +1,19 @@
 import { can, type HomeSummary, type Me } from '@school-mgmt/shared';
 import { createLink } from '@tanstack/react-router';
-import { ArrowRight, Briefcase, School, Search, UserSearch, UsersRound } from 'lucide-react';
+import {
+  ArrowRight,
+  Briefcase,
+  School,
+  Search,
+  Settings,
+  UserSearch,
+  UsersRound,
+} from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { EmptyState, Loaded, Skeleton } from '@/components/states';
+import { TaskLink, taskTile } from '@/components/task-link';
 import { useHomeSummary, useMe } from '@/features/me/hooks';
 import { cn } from '@/lib/utils';
 import { homeCopy as copy } from '../copy';
@@ -24,34 +33,6 @@ const schoolHour = () =>
     }).format(new Date()),
   );
 
-const tile =
-  'group flex min-h-24 items-center gap-4 rounded-xl p-4 shadow-panel transition-[transform,box-shadow] duration-200 ease-out outline-none hover:-translate-y-0.5 focus-visible:ring-[3px] focus-visible:ring-ring/60 active:scale-[0.98]';
-
-function TaskAnchor({
-  icon: Icon,
-  title,
-  hint,
-  className,
-  ...props
-}: Omit<ComponentProps<'a'>, 'children'> & { icon: typeof School; title: string; hint: string }) {
-  return (
-    <a className={cn(tile, 'bg-card', className)} {...props}>
-      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
-        <Icon className="size-6" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-lg font-bold">{title}</span>
-        <span className="block text-sm text-muted-foreground">{hint}</span>
-      </span>
-      <ArrowRight
-        className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-1"
-        aria-hidden
-      />
-    </a>
-  );
-}
-const TaskLink = createLink(TaskAnchor);
-
 /** The deep green card for the class a teacher is responsible for. */
 function ClassAnchor({
   name,
@@ -60,7 +41,7 @@ function ClassAnchor({
   ...props
 }: Omit<ComponentProps<'a'>, 'children'> & { name: string; count: number }) {
   return (
-    <a className={cn(tile, 'feature-surface min-h-36 sm:col-span-2', className)} {...props}>
+    <a className={cn(taskTile, 'feature-surface min-h-36 sm:col-span-2', className)} {...props}>
       <span className="flex-1">
         <span className="block font-semibold opacity-85">{copy.myClass}</span>
         <span className="block text-3xl font-bold">{name}</span>
@@ -133,6 +114,9 @@ export function HomeTasks({ me, summary }: { me: Me; summary: HomeSummary }) {
       )}
       {can(me.roles, 'staff.read') && (
         <TaskLink to="/staff" icon={Briefcase} title={copy.staff} hint={copy.staffHint} />
+      )}
+      {can(me.roles, 'classes.manage') && (
+        <TaskLink to="/setup" icon={Settings} title={copy.setup} hint={copy.setupHint} />
       )}
     </div>
   );

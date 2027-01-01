@@ -13,6 +13,8 @@ export const homeCopy = {
   familiesHint: 'Brothers and sisters together',
   staff: 'Staff',
   staffHint: 'Staff list and photos',
+  setup: 'School setup',
+  setupHint: 'Years, classes, subjects and teachers',
   nothingTitle: 'There is nothing here for your login yet.',
   nothingBody: 'Your tasks will appear here as new parts of the system arrive.',
   help: {

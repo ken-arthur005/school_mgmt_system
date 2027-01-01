@@ -9,6 +9,7 @@ import {
   LogOut,
   School,
   Search,
+  Settings,
   Smartphone,
   UserRound,
   UsersRound,
@@ -26,7 +27,8 @@ import { syncCopy } from '@/lib/sync/status';
 
 type Destination =
   | {
-      to: '/' | '/search' | '/classes' | '/families' | '/staff' | '/devices' | '/profile';
+      to:
+        '/' | '/search' | '/classes' | '/families' | '/staff' | '/setup' | '/devices' | '/profile';
       params?: never;
     }
   | { to: '/classes/$classId'; params: { classId: string } };
@@ -48,6 +50,7 @@ export function menuFor(me: Me): NavItem[] {
     can(me.roles, 'students.read') && { to: '/classes', label: 'Classes', icon: School },
     can(me.roles, 'families.read') && { to: '/families', label: 'Families', icon: UsersRound },
     can(me.roles, 'staff.read') && { to: '/staff', label: 'Staff', icon: Briefcase },
+    can(me.roles, 'classes.manage') && { to: '/setup', label: 'School setup', icon: Settings },
     { to: '/devices', label: 'Signed-in devices', icon: Smartphone },
     { to: '/profile', label: 'My profile', icon: UserRound },
   ];

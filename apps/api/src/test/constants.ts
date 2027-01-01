@@ -1,6 +1,13 @@
 /** The API tests' own database on the TEST_DATABASE_URL server. */
 export const API_TEST_DATABASE = 'school_mgmt_test_api';
 
+/**
+ * Databases of their own for test files that change what the others count on: the school's
+ * classes, years and teachers.
+ */
+export const SETUP_TEST_DATABASE = 'school_mgmt_test_api_setup';
+export const MATRIX_TEST_DATABASE = 'school_mgmt_test_api_matrix';
+
 /** A fixed "now" inside the seed's current academic year (2026/2027), first term. */
 export const TEST_NOW = new Date('2026-10-15T09:00:00Z');
 

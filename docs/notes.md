@@ -58,6 +58,23 @@ How it works:
   `audit_log`. What an import creates is audited as usual.
 - **`pnpm db:reset --no-students`** seeds the school, classes and staff with nobody enrolled, to
   rehearse the import.
+- **School setup** (`modules/setup`, `features/setup`): years and terms, levels and subjects for
+  `setup.manage`; classes and teachers for `classes.manage`, so the office too. Online only. Every
+  change goes through `setupChange()`, which holds the school's row so changes take turns. Step 4
+  must hold the class's row when it puts a student in a class: a class is only removed when empty.
+- **The current year is a date, not a setting:** on a year's first day the whole app moves to its
+  classes. A year that has begun and has classes can't be moved into the future.
+- **Finished years are frozen:** their classes and teachers can't be changed. Renaming a level
+  renames its classes from the current year on.
+- **Class names come from the level and letter.** A level has one class, or classes with letters,
+  never both. A new class copies the subjects its level took this year, or last time it ran.
+- **Subjects are set per level** and applied to each of its classes. One that somebody teaches, or a
+  Ghanaian language students chose, can't be taken off.
+- **Teacher roles are automatic** (`setup/teacher-roles.ts`, rules in ADR 0001): call
+  `syncTeacherRoles()` after anything that changes who teaches what, and when a login is created
+  (step 3). Nothing else may write `class_teacher` or `subject_teacher`.
+- **API tests:** `setup.test.ts` and `access-matrix.test.ts` each have their own database
+  (`startTestApp(database)`), because they change classes and teachers the other files count on.
 
 ## Sprint 4: Offline spike
 

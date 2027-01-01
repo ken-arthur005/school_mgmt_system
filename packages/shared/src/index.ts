@@ -12,6 +12,7 @@ export * from './schemas/health';
 export * from './schemas/links';
 export * from './schemas/me';
 export * from './schemas/photos';
+export * from './schemas/setup';
 export * from './schemas/staff';
 export * from './schemas/students';
 export * from './schemas/sync';

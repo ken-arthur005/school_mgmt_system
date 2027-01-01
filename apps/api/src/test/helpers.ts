@@ -65,8 +65,8 @@ export interface TestContext {
   close: () => Promise<void>;
 }
 
-export async function startTestApp(): Promise<TestContext> {
-  const connection = connectTestDb(API_TEST_DATABASE);
+export async function startTestApp(database: string = API_TEST_DATABASE): Promise<TestContext> {
+  const connection = connectTestDb(database);
   const photos = memoryPhotoStorage();
   const app = await buildApp(testEnv, {
     db: connection.db,
