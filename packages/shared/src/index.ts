@@ -8,6 +8,7 @@ export * from './schemas/common';
 export * from './schemas/devices';
 export * from './schemas/families';
 export * from './schemas/guardians';
+export * from './schemas/imports';
 export * from './schemas/health';
 export * from './schemas/enrolment';
 export * from './schemas/links';

@@ -1,4 +1,11 @@
-import { BookOpen, CalendarDays, GraduationCap, Layers, School } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarDays,
+  FileSpreadsheet,
+  GraduationCap,
+  Layers,
+  School,
+} from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { TaskLink } from '@/components/task-link';
 import { useCan } from '@/features/me/hooks';
@@ -6,7 +13,8 @@ import { setupCopy as copy } from '../copy';
 
 export function SetupScreen() {
   const mayManage = useCan('setup.manage');
-  const { years, levels, subjects, classes, teachers } = copy.tiles;
+  const mayImport = useCan('students.import');
+  const { years, levels, subjects, classes, teachers, imports } = copy.tiles;
   return (
     <>
       <PageHeader title={copy.title} help={copy.help} />
@@ -20,6 +28,7 @@ export function SetupScreen() {
         )}
         <TaskLink to="/setup/classes" icon={School} {...classes} />
         <TaskLink to="/setup/teachers" icon={GraduationCap} {...teachers} />
+        {mayImport && <TaskLink to="/imports" icon={FileSpreadsheet} {...imports} />}
       </div>
     </>
   );

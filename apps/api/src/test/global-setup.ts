@@ -3,7 +3,9 @@ import { connectTestDb, ensureTestDatabase, rebuildTestDatabase } from '@school-
 import { sql } from 'drizzle-orm';
 import {
   API_TEST_DATABASE,
+  EMPTY_TEST_DATABASE,
   ENROLMENT_TEST_DATABASE,
+  IMPORT_TEST_DATABASE,
   MATRIX_TEST_DATABASE,
   SETUP_TEST_DATABASE,
   STAFF_TEST_DATABASE,
@@ -17,7 +19,7 @@ import {
  */
 async function prepare(database: string): Promise<void> {
   await ensureTestDatabase(database);
-  await rebuildTestDatabase(database);
+  await rebuildTestDatabase(database, { students: database !== EMPTY_TEST_DATABASE });
 
   const { db, close } = connectTestDb(database);
   try {
@@ -43,6 +45,8 @@ export default async function setup(): Promise<void> {
     SETUP_TEST_DATABASE,
     STAFF_TEST_DATABASE,
     ENROLMENT_TEST_DATABASE,
+    IMPORT_TEST_DATABASE,
+    EMPTY_TEST_DATABASE,
     MATRIX_TEST_DATABASE,
   ]) {
     await prepare(database);

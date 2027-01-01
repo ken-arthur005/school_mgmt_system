@@ -142,7 +142,7 @@ async function joinFamily(
   await repo.setFamily(tx, { schoolId, studentIds: params.studentIds, familyId: params.familyId });
 }
 
-const familyNameFor = (surname: string) => `${surname} family`;
+export const familyNameFor = (surname: string) => `${surname} family`;
 
 export async function createFamily(
   services: Services,

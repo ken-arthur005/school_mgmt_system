@@ -18,8 +18,8 @@ reasoning lives in `docs/decisions/`. Update this file as decisions happen, not 
 - **Boarders** are `enrolments.is_boarder` in the current year (the seed sets it for JHS 3).
   Housemasters see these students. Houses and beds come in Phase 4.
 - **Archiving** students and guardians: not built. Students are added and marked as left (Sprint 5);
-  a guardian is only created together with a link to a student. Matching duplicate guardians comes
-  with the import (Sprint 5, step 5).
+  a guardian is only created together with a link to a student. The import
+  matches duplicate guardians in a file; joining two already on file isn't built.
 - **Web bundle:** about 280 kB compressed on first load after Sprint 4 (260 kB before). The
   shared chunk holds Supabase and the phone-number library; trim if it grows.
 - **Money permissions are coarse** (`fees.read`, `fees.manage`, `payments.read`,
@@ -100,7 +100,22 @@ How it works:
     last day. Class, guardians and family stay, so "Bring back" (also the Undo) restores them.
   - JHS 3 is ticked as boarding by default (`usuallyBoards()`); the office can change it.
   - The search screen can also show students who have left, for school-wide roles.
-- **API tests:** `setup.test.ts`, `staff.test.ts`, `enrolment.test.ts` and `access-matrix.test.ts` each have their own database
+- **Import** (`modules/imports`, `features/imports`, permission `students.import`), online only:
+  - The sheet's rows are kept in `import_rows` only until the import finishes or is thrown away.
+    Problems and matches are never stored: `checkImport()` works them out from the rows, the
+    office's answers and who is on file, and again inside the import's own transaction. If its
+    fingerprint differs from what the person saw, nothing is saved and they look again.
+  - Only the columns in `IMPORT_FIELDS` are read. Religion, address and the like are not.
+  - A student is on file if the admission number matches, or name and date of birth. With a date
+    missing, the same name and a parent's phone also counts. Any other match is asked.
+  - A row whose student is on file is never an error, since nothing is taken from it.
+  - Parents are only compared when they share a phone number. Two people with one name and two
+    numbers stay separate and aren't asked about.
+  - Names all in capitals are tidied ("MENSAH" → "Mensah"). Two-digit years mean 20xx.
+  - Limits: 5 MB, 5,000 rows, one unfinished import per school.
+  - `pnpm import:sample` writes a messy made-up list and its corrected copy to the project folder
+    (ignored by git). Rehearse after `pnpm db:reset --no-students`.
+- **API tests:** `setup.test.ts`, `staff.test.ts`, `enrolment.test.ts`, `imports.test.ts` (two) and `access-matrix.test.ts` each have their own database
   (`startTestApp(database)`), because they change classes, teachers and logins the other files count on.
 
 ## Sprint 4: Offline spike

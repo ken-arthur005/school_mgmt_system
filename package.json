@@ -21,6 +21,7 @@
     "db:reset": "pnpm --filter @school-mgmt/db db:reset",
     "db:test:up": "docker compose up -d --wait",
     "auth:dev-logins": "pnpm --filter @school-mgmt/api auth:dev-logins",
+    "import:sample": "pnpm --filter @school-mgmt/api import:sample",
     "storage:setup": "pnpm --filter @school-mgmt/api storage:setup"
   },
   "devDependencies": {

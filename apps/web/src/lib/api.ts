@@ -99,13 +99,13 @@ export function registerThisDevice() {
   );
 }
 
-async function request<T extends z.ZodType>(
+/** Sends a request and deals with refusals; whoever asked reads the answer. */
+async function answered(
   path: string,
-  schema: T,
   options: Options,
   withDevice: boolean,
   retried = false,
-): Promise<z.output<T>> {
+): Promise<Response> {
   const response = await send(path, options, withDevice);
   if (!response.ok) {
     const error = await refusal(response);
@@ -113,7 +113,7 @@ async function request<T extends z.ZodType>(
       if (error.code === 'device_not_registered' && withDevice && !retried) {
         // The server doesn't know this device (e.g. its data was reset): register and try again.
         await registerThisDevice();
-        return request(path, schema, options, withDevice, true);
+        return answered(path, options, withDevice, true);
       }
       if (error.code === 'device_signed_out') {
         await onDeviceSignedOut();
@@ -126,6 +126,16 @@ async function request<T extends z.ZodType>(
     if (error.code === 'password_change_needed') onPasswordChangeNeeded();
     throw error;
   }
+  return response;
+}
+
+async function request<T extends z.ZodType>(
+  path: string,
+  schema: T,
+  options: Options,
+  withDevice: boolean,
+): Promise<z.output<T>> {
+  const response = await answered(path, options, withDevice);
   return schema.parse(await response.json());
 }
 
@@ -139,6 +149,20 @@ export function api<T extends z.ZodType>(
   options: Options = {},
 ): Promise<z.output<T>> {
   return request(path, schema, options, true);
+}
+
+/** Fetches a file made by the API and hands it to the browser to save. */
+export async function download(path: string, fileName: string): Promise<void> {
+  const response = await answered(path, {}, true);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  // Not at once: some browsers start the download a moment later.
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 60_000);
 }
 
 /** What to tell the user about a failed call. */

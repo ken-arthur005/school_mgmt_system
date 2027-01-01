@@ -24,7 +24,7 @@ import * as repo from './repo';
 
 const { enrolments, students } = schema;
 
-async function currentYear(tx: Tx, user: AuthUser, today: string) {
+export async function currentYear(tx: Tx, user: AuthUser, today: string) {
   const year = currentYearOf(await setup.listYears(tx, user), today);
   if (year === null) {
     throw conflict('no_year', 'No academic year has started yet. Set one up first.');
@@ -133,7 +133,7 @@ export async function addStudent(
 }
 
 /** Someone admitted in an earlier year has been in this year's class since the year began. */
-function startInYear(admittedOn: string | null, yearStartsOn: string): string {
+export function startInYear(admittedOn: string | null, yearStartsOn: string): string {
   return admittedOn !== null && admittedOn > yearStartsOn ? admittedOn : yearStartsOn;
 }
 

@@ -431,7 +431,51 @@ const ENROLMENT_ENDPOINTS: readonly Endpoint[] = [
   },
 ];
 
+/** No import is under way, so the allowed roles get past the door and find nothing there. */
+const importStep = (
+  method: Endpoint['method'],
+  step: string,
+  body?: Record<string, unknown>,
+): Endpoint => ({
+  name: `${method} /imports/:id${step}`,
+  method,
+  url: () => `/imports/${NEW_STUDENT_ID}${step}`,
+  ...(body === undefined ? {} : { body }),
+  allowed: EDITORS,
+  answer: 404,
+});
+const IMPORT_ENDPOINTS: readonly Endpoint[] = [
+  {
+    name: 'GET /imports/template',
+    method: 'GET',
+    url: () => '/imports/template',
+    allowed: EDITORS,
+  },
+  { name: 'GET /imports/draft', method: 'GET', url: () => '/imports/draft', allowed: EDITORS },
+  // Not a spreadsheet.
+  {
+    name: 'POST /imports',
+    method: 'POST',
+    url: () => '/imports',
+    body: {},
+    allowed: EDITORS,
+    answer: 400,
+  },
+  importStep('GET', ''),
+  importStep('GET', '/check'),
+  importStep('PUT', '/columns', { columns: [], classId: null }),
+  importStep('PUT', '/classes', { matches: [] }),
+  importStep('PUT', '/left-out', { rowNumbers: [1], leftOut: true }),
+  importStep('PUT', '/decisions', {
+    decisions: [{ kind: 'student', key: 'x', answer: 'same' }],
+  }),
+  importStep('PUT', '/consent', { confirmed: true }),
+  importStep('POST', '/run', { fingerprint: 'x' }),
+  importStep('POST', '/discard'),
+];
+
 const ENDPOINTS: readonly Endpoint[] = [
+  ...IMPORT_ENDPOINTS,
   ...ENROLMENT_ENDPOINTS,
   ...SETUP_ENDPOINTS,
   ...ACCOUNT_ENDPOINTS,

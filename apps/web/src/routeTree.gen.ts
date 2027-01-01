@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppDevicesRouteImport } from './routes/_app/devices'
+import { Route as AppImportsRouteImport } from './routes/_app/imports'
 import { Route as AppProfileRouteImport } from './routes/_app/profile'
 import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppClassesIndexRouteImport } from './routes/_app/classes.index'
@@ -50,6 +51,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppDevicesRoute = AppDevicesRouteImport.update({
   id: '/devices',
   path: '/devices',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppImportsRoute = AppImportsRouteImport.update({
+  id: '/imports',
+  path: '/imports',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProfileRoute = AppProfileRouteImport.update({
@@ -152,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/sign-in': typeof SignInRoute
   '/devices': typeof AppDevicesRoute
+  '/imports': typeof AppImportsRoute
   '/profile': typeof AppProfileRoute
   '/search': typeof AppSearchRoute
   '/classes/$classId': typeof AppClassesClassIdRoute
@@ -175,6 +182,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/devices': typeof AppDevicesRoute
+  '/imports': typeof AppImportsRoute
   '/profile': typeof AppProfileRoute
   '/search': typeof AppSearchRoute
   '/': typeof AppIndexRoute
@@ -201,6 +209,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_app/devices': typeof AppDevicesRoute
+  '/_app/imports': typeof AppImportsRoute
   '/_app/profile': typeof AppProfileRoute
   '/_app/search': typeof AppSearchRoute
   '/_app/': typeof AppIndexRoute
@@ -228,6 +237,7 @@ export interface FileRouteTypes {
     | '/'
     | '/sign-in'
     | '/devices'
+    | '/imports'
     | '/profile'
     | '/search'
     | '/classes/$classId'
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
   to:
     | '/sign-in'
     | '/devices'
+    | '/imports'
     | '/profile'
     | '/search'
     | '/'
@@ -276,6 +287,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/sign-in'
     | '/_app/devices'
+    | '/_app/imports'
     | '/_app/profile'
     | '/_app/search'
     | '/_app/'
@@ -331,6 +343,13 @@ declare module '@tanstack/react-router' {
       path: '/devices'
       fullPath: '/devices'
       preLoaderRoute: typeof AppDevicesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/imports': {
+      id: '/_app/imports'
+      path: '/imports'
+      fullPath: '/imports'
+      preLoaderRoute: typeof AppImportsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/profile': {
@@ -471,6 +490,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppDevicesRoute: typeof AppDevicesRoute
+  AppImportsRoute: typeof AppImportsRoute
   AppProfileRoute: typeof AppProfileRoute
   AppSearchRoute: typeof AppSearchRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -495,6 +515,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppDevicesRoute: AppDevicesRoute,
+  AppImportsRoute: AppImportsRoute,
   AppProfileRoute: AppProfileRoute,
   AppSearchRoute: AppSearchRoute,
   AppIndexRoute: AppIndexRoute,

@@ -7,6 +7,9 @@ dist/
 .turbo/
 .wrangler/
 
+# Made-up student lists from `pnpm import:sample`
+import-sample*.xlsx
+
 # Env files (keep the examples)
 .env
 .env.*

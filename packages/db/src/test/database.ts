@@ -49,12 +49,15 @@ export async function ensureTestDatabase(databaseName: string): Promise<void> {
 }
 
 /** Drop our tables, apply every migration and seed. Used by each package's vitest global setup. */
-export async function rebuildTestDatabase(databaseName?: string): Promise<void> {
+export async function rebuildTestDatabase(
+  databaseName?: string,
+  options: { students?: boolean } = {},
+): Promise<void> {
   const { db, close } = connectTestDb(databaseName);
   try {
     await dropEverything(db);
     await runMigrations(db);
-    await seedDatabase(db);
+    await seedDatabase(db, options);
   } finally {
     await close();
   }

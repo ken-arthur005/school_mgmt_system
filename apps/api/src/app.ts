@@ -14,6 +14,7 @@ import { enrolmentRoutes } from './modules/enrolment/routes';
 import { guardianRoutes } from './modules/guardians/routes';
 import { familyRoutes } from './modules/families/routes';
 import { healthRoutes } from './modules/health/routes';
+import { importRoutes } from './modules/imports/routes';
 import { linkRoutes } from './modules/links/routes';
 import { meRoutes } from './modules/me/routes';
 import { photoRoutes } from './modules/photos/routes';
@@ -70,6 +71,7 @@ export async function buildApp(env: Env, deps: AppDeps): Promise<FastifyInstance
   await app.register(meRoutes, { services });
   await app.register(studentRoutes, { services });
   await app.register(enrolmentRoutes, { services, now });
+  await app.register(importRoutes, { services, now });
   await app.register(guardianRoutes, { services });
   await app.register(linkRoutes, { services });
   await app.register(familyRoutes, { services });

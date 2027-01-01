@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "auth:dev-logins": "tsx --env-file-if-exists=.env src/scripts/create-dev-logins.ts",
+    "import:sample": "tsx src/scripts/make-import-sample.ts",
     "storage:setup": "tsx --env-file-if-exists=.env src/scripts/setup-storage.ts"
   },
   "dependencies": {
