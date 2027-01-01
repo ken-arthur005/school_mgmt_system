@@ -216,12 +216,20 @@ describe('each person gets exactly their records', () => {
 
   test('the head: the whole school, in pages', async () => {
     const device = newDevice();
+    const [start] = await ctx.db.execute<{ txid: string }>(
+      sql`select pg_current_xact_id()::text as txid`,
+    );
     const { received } = await pullAll(tokens.head, device);
     const everyone = await idsWhere(sql`select id from students`);
     expect(everyone.size).toBeGreaterThan(SYNC_PAGE_SIZE);
     expect(idsOf(device, 'students')).toEqual(everyone);
-    // Paging never sends a row twice.
-    expect(received.students?.length).toBe(everyone.size);
+    // Paging never sends a row twice, unless it changed meanwhile (other test files edit students).
+    const ids = received.students ?? [];
+    const sentAgain = ids.filter((id, index) => ids.indexOf(id) !== index);
+    const changed = await idsWhere(
+      sql`select id from students where sync_txid >= ${start?.txid ?? ''}::xid8`,
+    );
+    expect(sentAgain.filter((id) => !changed.has(id))).toEqual([]);
     const families = await idsWhere(sql`select id from families`);
     expect(idsOf(device, 'families')).toEqual(families);
   });
@@ -237,10 +245,14 @@ describe('each person gets exactly their records', () => {
     expect(res.headers['content-encoding']).toBe('gzip');
   });
 
-  test('the system admin holds nothing', async () => {
+  test('the system admin holds the same tables as the head', async () => {
     const body = await pullOnce(tokens.systemAdmin, newDevice());
-    expect(body.visible).toEqual([]);
-    expect(body.tables).toEqual({});
+    expect(body.visible).toEqual((await pullOnce(tokens.head, newDevice())).visible);
+    expect(body.access).toMatchObject({
+      students: { kind: 'all' },
+      guardians: { kind: 'all' },
+      medicalNotes: { kind: 'all' },
+    });
   });
 });
 

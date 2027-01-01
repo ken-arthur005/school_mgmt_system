@@ -6,7 +6,7 @@ reasoning lives in `docs/decisions/`. Update this file as decisions happen, not 
 
 ## Carried forward / open items
 
-- **Admission number format:** not decided. The seed uses a temporary `YYYY/NNNN`.
+- **Admission number format:** `YYYY/NNNN` for now (Sprint 5); the school may still choose another.
 - **2FA** for `owner`, `head`, `bursar`, `admin`, `system_admin`: deferred to Sprint 10.
 - **Phone sign-in:** Sprint 8, via Supabase's Send SMS hook → our SMS adapter (see Sprint 2).
 - **Deploys:** Render `autoDeploy` is on, on purpose: a push to `main` deploys the API. Set new
@@ -27,6 +27,37 @@ reasoning lives in `docs/decisions/`. Update this file as decisions happen, not 
 - **Student fields not editable through PATCH /students:** admission number (server-assigned),
   status (changes with enrolment: promotion/withdrawal flows), `admitted_on`, photo (its own
   endpoint).
+
+## Sprint 5: School setup and data import
+
+Decisions from the planning discussion (01/01/2027):
+
+- **No real data this sprint.** The live app stays `APP_ENV=staging` with made-up data. At launch:
+  wipe, switch to production, then import the real file.
+- **Admission numbers:** keep the file's; otherwise `YYYY/NNNN` (admission year, or the current
+  academic year's starting year).
+- **Missing details:** date of birth and admission date may be blank. Names, sex, class and one
+  guardian phone are required. The office can fill in both dates later, but not blank them.
+- **Import:** nothing is added until every row is fixed or left out. A second upload adds only new
+  students and lists differences. Likely duplicate parents are always shown, pre-ticked only when
+  phone and name match.
+- **WhatsApp consent** defaults to yes, but only once the office ticks that the parents agreed.
+- **`system_admin`** (the developer) now does everything the office does, plus setup and accounts.
+  No money. Its devices hold every student record.
+- **Staff logins:** a temporary password, changed at first sign-in. Only owner and system_admin may
+  grant `owner` or `system_admin`, or reset or switch off those accounts.
+
+How it works:
+
+- **New permissions:** `setup.manage`, `accounts.manage` (owner, head, system_admin),
+  `classes.manage`, `students.enrol`, `students.import` (also admin), `class_lists.confirm`
+  (class teachers).
+- **Migrations 0007 and 0008** are not on Supabase yet. Apply them before pushing. Phones must take
+  the app update before the first import: the old app can't read a blank date of birth.
+- **Import tables aren't audited,** so personal data cleared from them doesn't live on in
+  `audit_log`. What an import creates is audited as usual.
+- **`pnpm db:reset --no-students`** seeds the school, classes and staff with nobody enrolled, to
+  rehearse the import.
 
 ## Sprint 4: Offline spike
 

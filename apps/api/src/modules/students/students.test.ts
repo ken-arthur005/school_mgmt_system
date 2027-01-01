@@ -1,3 +1,4 @@
+import { withActor } from '@school-mgmt/db';
 import type { ErrorResponse, StudentDetail, StudentListResponse } from '@school-mgmt/shared';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -213,5 +214,40 @@ describe('PATCH /students/:id', () => {
     });
     expect(res.statusCode).toBe(400);
     expect(res.json<ErrorResponse>().error.message).toMatch(/Date of birth must be before/);
+  });
+
+  test('missing dates are shown as null, and the office can fill them in', async () => {
+    const id = await find.student('Yaw', 'Sakyi');
+    const patch = (payload: Record<string, unknown>) =>
+      ctx.app.inject({
+        method: 'PATCH',
+        url: `/students/${id}`,
+        headers: bearer(admin),
+        payload,
+      });
+    const [before] = await ctx.db.execute<{ born: string; admitted: string }>(
+      sql`select date_of_birth::text as born, admitted_on::text as admitted
+          from students where id = ${id}`,
+    );
+    if (before === undefined) throw new Error('No such student');
+    await withActor(ctx.db, { userId: adminUserId }, (tx) =>
+      tx.execute(
+        sql`update students set date_of_birth = null, admitted_on = null where id = ${id}`,
+      ),
+    );
+
+    expect((await patch({ nhisNumber: '1' })).json()).toMatchObject({
+      dateOfBirth: null,
+      admittedOn: null,
+    });
+    expect((await patch({ dateOfBirth: before.born })).statusCode).toBe(200);
+    const tooEarly = await patch({ admittedOn: '2000-01-01' });
+    expect(tooEarly.statusCode).toBe(400);
+    expect(tooEarly.json()).toMatchObject({ error: { details: [{ path: '/admittedOn' }] } });
+    expect((await patch({ admittedOn: null })).statusCode).toBe(400);
+    expect((await patch({ admittedOn: before.admitted })).json()).toMatchObject({
+      dateOfBirth: before.born,
+      admittedOn: before.admitted,
+    });
   });
 });

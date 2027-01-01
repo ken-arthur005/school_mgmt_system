@@ -24,14 +24,31 @@ async function setAuditTriggers(tx: Tx, enabled: boolean): Promise<void> {
   }
 }
 
+/** The school set up and staffed but with nobody enrolled, for rehearsing the student import. */
+function withoutStudents(data: SeedData): SeedData {
+  return {
+    ...data,
+    families: [],
+    students: [],
+    studentMedicalNotes: [],
+    guardians: [],
+    studentGuardians: [],
+    enrolments: [],
+  };
+}
+
 /**
  * Wipes every row from our tables and writes a fresh fake school, all in one transaction.
  * Audit triggers are switched off for the duration (seed data has no history worth keeping) and
  * switched back on before commit, so nothing outside this transaction ever runs without them.
  * Callers must refuse production first.
  */
-export async function seedDatabase(db: Db, seed: number = DEFAULT_SEED): Promise<SeedData> {
-  const data = generateSeedData(seed);
+export async function seedDatabase(
+  db: Db,
+  { seed = DEFAULT_SEED, students = true }: { seed?: number; students?: boolean } = {},
+): Promise<SeedData> {
+  const generated = generateSeedData(seed);
+  const data = students ? generated : withoutStudents(generated);
 
   await db.transaction(async (tx) => {
     await tx.execute(sql.raw('ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_truncate'));

@@ -49,8 +49,9 @@ export const students = pgTable(
     firstName: text('first_name').notNull(),
     otherNames: text('other_names'),
     sex: text('sex', { enum: SEXES }).notNull(),
-    dateOfBirth: date('date_of_birth', { mode: 'string' }).notNull(),
-    admittedOn: date('admitted_on', { mode: 'string' }).notNull(),
+    // Blank when the school's old records don't have them (Sprint 5 import).
+    dateOfBirth: date('date_of_birth', { mode: 'string' }),
+    admittedOn: date('admitted_on', { mode: 'string' }),
     status: text('status', { enum: STUDENT_STATUSES }).notNull().default('active'),
     photoPath: text('photo_path'),
     ghanaCardNumber: text('ghana_card_number'),

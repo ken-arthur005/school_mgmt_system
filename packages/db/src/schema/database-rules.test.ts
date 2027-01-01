@@ -7,10 +7,13 @@ import { connectTestDb, inRollback, seedLookup } from '../test/database';
 import {
   auditLog,
   classes,
+  classListChecks,
   enrolments,
   guardians,
+  importJobs,
   staffAssignments,
   studentGuardians,
+  students,
   subjects,
   users,
 } from './index';
@@ -219,6 +222,55 @@ describe('constraints', () => {
           name: 'JHS 2 (copy)',
         }),
       ).rejects.toMatchObject(violates('classes_year_level_stream_key'));
+    });
+  });
+});
+
+describe('school setup and import (Sprint 5)', () => {
+  test('a student may have no date of birth or admission date', async () => {
+    await inRollback(db, async (tx) => {
+      const { id } = await find.student('Ama', 'Asamoah');
+      const [row] = await tx
+        .update(students)
+        .set({ dateOfBirth: null, admittedOn: null })
+        .where(eq(students.id, id))
+        .returning({ dateOfBirth: students.dateOfBirth, admittedOn: students.admittedOn });
+      expect(row).toEqual({ dateOfBirth: null, admittedOn: null });
+    });
+  });
+
+  test('a school has one draft import at a time', async () => {
+    await inRollback(db, async (tx) => {
+      const draft = {
+        schoolId,
+        createdBy: systemUserId,
+        academicYearId: await find.academicYearId('2026/2027'),
+        headings: ['Name'],
+        columnMatches: {},
+      };
+      await tx.insert(importJobs).values({ ...draft, status: 'discarded', finishedAt: new Date() });
+      await tx.insert(importJobs).values(draft);
+      await expect(tx.insert(importJobs).values(draft)).rejects.toMatchObject(
+        violates('import_jobs_one_draft_per_school'),
+      );
+    });
+  });
+
+  test('a class list check is audited, and a problem needs a note', async () => {
+    await inRollback(db, async (tx) => {
+      const yearId = await find.academicYearId('2026/2027');
+      const check = {
+        id: uuidv7(),
+        schoolId,
+        createdBy: systemUserId,
+        classId: await find.classId(yearId, 'Basic 4A'),
+        studentsFingerprint: 'abc',
+      };
+      await tx.insert(classListChecks).values({ ...check, result: 'confirmed' });
+      expect(await tx.select().from(auditLog).where(eq(auditLog.rowId, check.id))).toHaveLength(1);
+      await expect(
+        tx.insert(classListChecks).values({ ...check, id: uuidv7(), result: 'problem', note: ' ' }),
+      ).rejects.toMatchObject(violates('class_list_checks_problem_has_note'));
     });
   });
 });

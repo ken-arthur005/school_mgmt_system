@@ -12,7 +12,7 @@ export const TABLE_NAMES: readonly string[] = Object.values(schema).flatMap((val
   is(value, PgTable) ? [getTableName(value)] : [],
 );
 
-/** Tables carrying the audit_row_change trigger (see migrations/0001_triggers_and_rls.sql). */
+/** Tables carrying the audit_row_change trigger (see migrations/0001_triggers_and_rls.sql and later). */
 export const AUDITED_TABLES = [
   'families',
   'students',
@@ -20,6 +20,7 @@ export const AUDITED_TABLES = [
   'guardians',
   'student_guardians',
   'enrolments',
+  'class_list_checks',
   'classes',
   'staff',
   'staff_assignments',

@@ -26,6 +26,18 @@ export const ACTIONS = [
   'staff.read',
   // Photos of other members of staff (everyone may change their own).
   'staff.photo',
+  // School setup: academic years, terms, levels and subjects.
+  'setup.manage',
+  // Staff records, logins, roles and passwords.
+  'accounts.manage',
+  // Classes, the subjects they take, form teachers and who teaches what.
+  'classes.manage',
+  // Adding a student, moving them to another class, marking them as left.
+  'students.enrol',
+  // Importing students from a spreadsheet.
+  'students.import',
+  // Saying whether a class list is right. Class teachers, for their own class.
+  'class_lists.confirm',
   // Signing out any device (a lost phone). Everyone may sign out the devices they use.
   'devices.manage',
   // Money. Kept coarse until fees and payments are built (Sprints 6–7).
@@ -65,12 +77,18 @@ const OFFICE: readonly Action[] = [
   'families.manage',
   'staff.read',
   'staff.photo',
+  'classes.manage',
+  'students.enrol',
+  'students.import',
 ];
+
+/** School setup and staff accounts. */
+const MANAGEMENT: readonly Action[] = ['setup.manage', 'accounts.manage', 'devices.manage'];
 
 /** The one place roles get their powers. */
 export const PERMISSIONS: Readonly<Record<StaffRole, readonly Action[]>> = {
-  owner: ['profile.use', ...OFFICE, ...MONEY, 'devices.manage'],
-  head: ['profile.use', ...OFFICE, ...MONEY, 'devices.manage'],
+  owner: ['profile.use', ...OFFICE, ...MONEY, ...MANAGEMENT],
+  head: ['profile.use', ...OFFICE, ...MONEY, ...MANAGEMENT],
   admin: ['profile.use', ...OFFICE],
   bursar: ['profile.use', 'students.read', 'guardians.read', 'families.read', ...MONEY],
   class_teacher: [
@@ -80,11 +98,12 @@ export const PERMISSIONS: Readonly<Record<StaffRole, readonly Action[]>> = {
     'guardians.edit_contact',
     'medical_notes.read',
     'photos.edit',
+    'class_lists.confirm',
   ],
   subject_teacher: ['profile.use', 'students.read'],
   housemaster: ['profile.use', 'students.read', 'guardians.read', 'medical_notes.read'],
-  // Settings and user management arrive with the setup screens (Sprint 5).
-  system_admin: ['profile.use', 'devices.manage'],
+  // The developer: everything the office does, plus setup and accounts. No money.
+  system_admin: ['profile.use', ...OFFICE, ...MANAGEMENT],
 };
 
 /**

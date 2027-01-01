@@ -52,6 +52,8 @@ export const users = pgTable(
     displayName: text('display_name').notNull(),
     // One per school: the actor for seed data and background jobs.
     isSystem: boolean('is_system').notNull().default(false),
+    // Signed in with a temporary password: the API allows nothing else until it is changed.
+    mustChangePassword: boolean('must_change_password').notNull().default(false),
     createdBy: uuid('created_by').references((): AnyPgColumn => users.id, {
       onDelete: 'restrict',
     }),

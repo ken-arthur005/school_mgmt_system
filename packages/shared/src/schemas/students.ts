@@ -105,8 +105,9 @@ export const studentDetailSchema = z.object({
   firstName: z.string(),
   otherNames: z.string().nullable(),
   sex: sexSchema,
-  dateOfBirth: dateOnlySchema,
-  admittedOn: dateOnlySchema,
+  /** Null when the school doesn't have it yet (paper records have gaps). */
+  dateOfBirth: dateOnlySchema.nullable(),
+  admittedOn: dateOnlySchema.nullable(),
   status: studentStatusSchema,
   religion: religionSchema.nullable(),
   ghanaCardNumber: z.string().nullable(),
@@ -133,7 +134,8 @@ export const studentDetailSchema = z.object({
 export type StudentDetail = z.infer<typeof studentDetailSchema>;
 
 /**
- * Fields the office can correct. Admission number (server-assigned), status (changes with
+ * Fields the office can correct. The two dates can be filled in or changed, but not blanked.
+ * Admission number (server-assigned), status (changes with
  * enrolment) and photo (its own endpoint) are not edited here.
  */
 export const studentEditSchema = z
@@ -143,6 +145,7 @@ export const studentEditSchema = z
     otherNames: optionalTextSchema(100),
     sex: sexSchema,
     dateOfBirth: dateOnlySchema,
+    admittedOn: dateOnlySchema,
     religion: religionSchema.nullable(),
     ghanaCardNumber: z
       .string()

@@ -161,9 +161,13 @@ export async function editStudent(
 ): Promise<StudentDetail> {
   const student = await studentToChange(services, user, id, 'students.edit');
   const dateOfBirth = changes.dateOfBirth ?? student.dateOfBirth;
-  if (dateOfBirth >= student.admittedOn) {
+  const admittedOn = changes.admittedOn ?? student.admittedOn;
+  // Either may still be missing from the school's records.
+  if (dateOfBirth !== null && admittedOn !== null && dateOfBirth >= admittedOn) {
     throw badRequest('Date of birth must be before the date the student was admitted.', [
-      { path: '/dateOfBirth', message: 'Must be before the admission date.' },
+      changes.dateOfBirth === undefined
+        ? { path: '/admittedOn', message: 'Must be after the date of birth.' }
+        : { path: '/dateOfBirth', message: 'Must be before the admission date.' },
     ]);
   }
 

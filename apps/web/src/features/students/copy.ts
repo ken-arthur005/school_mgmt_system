@@ -21,6 +21,7 @@ export const studentCopy = {
     admissionNumber: 'Admission number',
   },
   noReligion: 'Not recorded',
+  missing: 'Missing',
   boarder: 'Boarder',
   noClass: 'Not in a class this year',
   noGuardians: 'No parent or guardian is recorded.',

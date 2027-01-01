@@ -48,6 +48,11 @@ function IdCard({ student, me }: { student: StudentDetail; me: Me | undefined })
   );
 }
 
+/** These dates should be on every record, so a gap stands out until the office fills it in. */
+function DateOrMissing({ value }: { value: string | null }) {
+  return value === null ? <Badge tone="warning">{copy.missing}</Badge> : formatDate(value);
+}
+
 function Profile({ student }: { student: StudentDetail }) {
   const me = useMe();
   const mayEdit = useCan('students.edit') && student.archivedAt === null;
@@ -87,8 +92,11 @@ function Profile({ student }: { student: StudentDetail }) {
             <Details
               items={[
                 [copy.labels.sex, SEX_LABELS[student.sex]],
-                [copy.labels.dateOfBirth, formatDate(student.dateOfBirth)],
-                [copy.labels.admittedOn, formatDate(student.admittedOn)],
+                [copy.labels.dateOfBirth, <DateOrMissing key="born" value={student.dateOfBirth} />],
+                [
+                  copy.labels.admittedOn,
+                  <DateOrMissing key="admitted" value={student.admittedOn} />,
+                ],
                 [copy.labels.religion, student.religion && RELIGION_LABELS[student.religion]],
                 [copy.labels.ghanaCardNumber, student.ghanaCardNumber],
                 [copy.labels.nhisNumber, student.nhisNumber],

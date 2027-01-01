@@ -47,7 +47,8 @@ describe('studentReach', () => {
     { roles: ['subject_teacher'], action: 'guardians.read', expected: null },
     { roles: ['class_teacher'], action: 'payments.record', expected: null },
     { roles: ['class_teacher'], action: 'students.edit', expected: null },
-    { roles: ['system_admin'], action: 'students.read', expected: null },
+    { roles: ['system_admin'], action: 'students.read', expected: { kind: 'all' } },
+    { roles: ['system_admin'], action: 'payments.read', expected: null },
     { roles: [], action: 'students.read', expected: null },
   ] satisfies {
     roles: StaffRole[];

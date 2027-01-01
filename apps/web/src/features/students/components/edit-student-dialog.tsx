@@ -17,6 +17,7 @@ interface Values {
   otherNames: string;
   sex: string;
   dateOfBirth: string;
+  admittedOn: string;
   religion: string;
   ghanaCardNumber: string;
   nhisNumber: string;
@@ -27,7 +28,8 @@ const valuesOf = (student: StudentDetail): Values => ({
   firstName: student.firstName,
   otherNames: student.otherNames ?? '',
   sex: student.sex,
-  dateOfBirth: student.dateOfBirth,
+  dateOfBirth: student.dateOfBirth ?? '',
+  admittedOn: student.admittedOn ?? '',
   religion: student.religion ?? '',
   ghanaCardNumber: student.ghanaCardNumber ?? '',
   nhisNumber: student.nhisNumber ?? '',
@@ -104,6 +106,7 @@ export function EditStudentDialog({
           )}
         </Field>
         {text('dateOfBirth', 'date')}
+        {text('admittedOn', 'date')}
         <Field label={copy.labels.religion} error={errors.religion?.message}>
           {(field) => (
             <Select {...field} {...register('religion')}>

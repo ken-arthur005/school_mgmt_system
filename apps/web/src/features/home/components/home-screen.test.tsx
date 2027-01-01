@@ -56,6 +56,10 @@ describe('home tasks', () => {
       roles: ['admin'],
       expected: ['Find a student', 'Find a parent', 'Classes', 'Families', 'Staff'],
     },
+    {
+      roles: ['system_admin'],
+      expected: ['Find a student', 'Find a parent', 'Classes', 'Families', 'Staff'],
+    },
   ])('$roles → $expected', async ({ roles, expected }) => {
     await show(roles, NO_CLASS);
     await screen.findByText('Find a student');
@@ -63,7 +67,7 @@ describe('home tasks', () => {
   });
 
   test('a login with no student access gets a plain empty home', async () => {
-    await show(['system_admin'], { studentCount: null, classCount: null, myClasses: [] });
+    await show([], { studentCount: null, classCount: null, myClasses: [] });
     expect(await screen.findByText(/nothing here for your login/)).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });

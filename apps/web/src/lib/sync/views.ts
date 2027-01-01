@@ -369,11 +369,19 @@ export async function guardianDetail(
   };
 }
 
+/** Eldest first; a missing date of birth goes last, as it does in the API. */
+function byBirth(a: Student, b: Student): number {
+  if (a.date_of_birth === null || b.date_of_birth === null) {
+    return Number(a.date_of_birth === null) - Number(b.date_of_birth === null);
+  }
+  return a.date_of_birth.localeCompare(b.date_of_birth);
+}
+
 /** The children of a family who aren't archived, eldest first. */
 async function familyChildren(db: LocalDb, familyId: string): Promise<Student[]> {
   return (await db.students.where('family_id').equals(familyId).toArray())
     .filter((row) => row.archived_at === null)
-    .sort((a, b) => a.date_of_birth.localeCompare(b.date_of_birth) || a.id.localeCompare(b.id));
+    .sort((a, b) => byBirth(a, b) || a.id.localeCompare(b.id));
 }
 
 function toChild(student: Student, className: string | null, photos: PhotoBook): FamilyChild {
@@ -461,7 +469,7 @@ export async function familyDetail(
     (a, b) =>
       a.guardian.surname.localeCompare(b.guardian.surname) ||
       a.guardian.first_name.localeCompare(b.guardian.first_name) ||
-      a.child.date_of_birth.localeCompare(b.child.date_of_birth),
+      byBirth(a.child, b.child),
   );
   const guardians = new Map<string, FamilyDetail['guardians'][number]>();
   for (const { guardian, child, link } of rows) {

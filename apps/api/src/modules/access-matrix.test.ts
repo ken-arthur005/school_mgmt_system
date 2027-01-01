@@ -91,8 +91,8 @@ function payload(endpoint: Endpoint) {
   return { payload: typeof body === 'function' ? body() : body, headers: {} };
 }
 
-const SCHOOL_WIDE_READERS: readonly Who[] = ['owner', 'head', 'admin', 'bursar'];
-const EDITORS: readonly Who[] = ['owner', 'head', 'admin'];
+const SCHOOL_WIDE_READERS: readonly Who[] = ['owner', 'head', 'admin', 'bursar', 'system_admin'];
+const EDITORS: readonly Who[] = ['owner', 'head', 'admin', 'system_admin'];
 
 const PHOTO_EDITORS: readonly Who[] = [...EDITORS, 'class_teacher'];
 /** The system admin login has no staff record, so it has no photo of its own to change. */

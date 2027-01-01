@@ -10,27 +10,33 @@ const MONEY_ACTIONS: readonly Action[] = [
   'payments.reverse',
 ];
 
-// The agreed matrix (docs/notes.md, Sprints 2 and 3), written out in full so a change to the map has to
+// The agreed matrix (docs/notes.md, Sprints 2, 3 and 5), written out in full so a change to the map has to
 // change this table too.
+const OFFICE_ACTIONS: readonly Action[] = [
+  'profile.use',
+  'students.read',
+  'students.edit',
+  'guardians.read',
+  'guardians.edit',
+  'guardians.edit_contact',
+  'guardians.link',
+  'medical_notes.read',
+  'medical_notes.edit',
+  'photos.edit',
+  'families.read',
+  'families.manage',
+  'staff.read',
+  'staff.photo',
+  'classes.manage',
+  'students.enrol',
+  'students.import',
+];
+const MANAGEMENT_ACTIONS: readonly Action[] = ['setup.manage', 'accounts.manage', 'devices.manage'];
+
 const ALLOWED: Readonly<Record<StaffRole, readonly Action[]>> = {
-  owner: ACTIONS,
-  head: ACTIONS,
-  admin: [
-    'profile.use',
-    'students.read',
-    'students.edit',
-    'guardians.read',
-    'guardians.edit',
-    'guardians.edit_contact',
-    'guardians.link',
-    'medical_notes.read',
-    'medical_notes.edit',
-    'photos.edit',
-    'families.read',
-    'families.manage',
-    'staff.read',
-    'staff.photo',
-  ],
+  owner: [...OFFICE_ACTIONS, ...MANAGEMENT_ACTIONS, ...MONEY_ACTIONS],
+  head: [...OFFICE_ACTIONS, ...MANAGEMENT_ACTIONS, ...MONEY_ACTIONS],
+  admin: OFFICE_ACTIONS,
   bursar: ['profile.use', 'students.read', 'guardians.read', 'families.read', ...MONEY_ACTIONS],
   class_teacher: [
     'profile.use',
@@ -39,10 +45,11 @@ const ALLOWED: Readonly<Record<StaffRole, readonly Action[]>> = {
     'guardians.edit_contact',
     'medical_notes.read',
     'photos.edit',
+    'class_lists.confirm',
   ],
   subject_teacher: ['profile.use', 'students.read'],
   housemaster: ['profile.use', 'students.read', 'guardians.read', 'medical_notes.read'],
-  system_admin: ['profile.use', 'devices.manage'],
+  system_admin: [...OFFICE_ACTIONS, ...MANAGEMENT_ACTIONS],
 };
 
 const cases = STAFF_ROLES.flatMap((role) =>
@@ -54,8 +61,9 @@ describe('can', () => {
     expect(can([role], action)).toBe(allowed);
   });
 
-  test.each(MONEY_ACTIONS)('teachers and housemasters can never %s', (action) => {
-    expect(can(['class_teacher', 'subject_teacher', 'housemaster'], action)).toBe(false);
+  test.each(MONEY_ACTIONS)('teachers, housemasters and the system admin can never %s', (action) => {
+    const roles: StaffRole[] = ['class_teacher', 'subject_teacher', 'housemaster', 'system_admin'];
+    expect(can(roles, action)).toBe(false);
   });
 
   test('several roles combine', () => {

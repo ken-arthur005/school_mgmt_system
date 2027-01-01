@@ -66,10 +66,10 @@ describe('classes and home counts', () => {
     expect(items).toMatchObject([{ name: 'JHS 3', studentCount: 65 }]);
   });
 
-  test('no student access: no counts', async () => {
+  test('the system admin sees the whole school', async () => {
     expect(await get<HomeSummary>('/home/summary', tokens.developer)).toEqual({
-      studentCount: null,
-      classCount: null,
+      studentCount: 917,
+      classCount: 24,
       myClasses: [],
     });
   });

@@ -50,6 +50,20 @@
       "when": 1795975074562,
       "tag": "0006_sync_and_devices_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798817055099,
+      "tag": "0007_setup_and_imports",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798817055837,
+      "tag": "0008_setup_and_imports_rules",
+      "breakpoints": true
     }
   ]
 }

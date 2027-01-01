@@ -77,3 +77,28 @@ export type ElectiveGroup = z.infer<typeof electiveGroupSchema>;
 export const AUDIT_OPERATIONS = ['INSERT', 'UPDATE', 'DELETE'] as const;
 export const auditOperationSchema = z.enum(AUDIT_OPERATIONS);
 export type AuditOperation = z.infer<typeof auditOperationSchema>;
+
+/** A spreadsheet of students being imported. One draft at a time. */
+export const IMPORT_JOB_STATUSES = ['draft', 'imported', 'discarded'] as const;
+export const importJobStatusSchema = z.enum(IMPORT_JOB_STATUSES);
+export type ImportJobStatus = z.infer<typeof importJobStatusSchema>;
+
+/** What happened to one row of an imported spreadsheet. */
+export const IMPORT_ROW_OUTCOMES = ['added', 'existing', 'left_out'] as const;
+export const importRowOutcomeSchema = z.enum(IMPORT_ROW_OUTCOMES);
+export type ImportRowOutcome = z.infer<typeof importRowOutcomeSchema>;
+
+/** The questions an import asks before it adds anyone. */
+export const IMPORT_DECISION_KINDS = ['student', 'guardian', 'family'] as const;
+export const importDecisionKindSchema = z.enum(IMPORT_DECISION_KINDS);
+export type ImportDecisionKind = z.infer<typeof importDecisionKindSchema>;
+
+/** `same`: one person, or one family. `separate`: they are not. */
+export const IMPORT_DECISION_ANSWERS = ['same', 'separate'] as const;
+export const importDecisionAnswerSchema = z.enum(IMPORT_DECISION_ANSWERS);
+export type ImportDecisionAnswer = z.infer<typeof importDecisionAnswerSchema>;
+
+/** What a class teacher said about their class list. */
+export const CLASS_LIST_RESULTS = ['confirmed', 'problem'] as const;
+export const classListResultSchema = z.enum(CLASS_LIST_RESULTS);
+export type ClassListResult = z.infer<typeof classListResultSchema>;
