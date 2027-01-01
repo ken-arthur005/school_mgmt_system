@@ -557,9 +557,9 @@ unclear and ask.
 The work is split into phases and one-week-style sprints, but **sprints are numbered, not dated**.
 Do the current sprint's work; don't build later-sprint features early unless asked.
 
-**Current sprint: Sprint 4** ← Claude Code updates this line, only when a sprint is completely done (see §17).
+**Current sprint: Sprint 5** ← Claude Code updates this line, only when a sprint is completely done (see §17).
 
-**Completed sprints:** Sprint 0, Sprint 1, Sprint 2, Sprint 3
+**Completed sprints:** Sprint 0, Sprint 1, Sprint 2, Sprint 3, Sprint 4
 
 ### Phase 1: Money and records (Sprints 0–11)
 
@@ -594,7 +594,7 @@ Do the current sprint's work; don't build later-sprint features early unless ask
 - Link guardians and siblings into one family.
 - *Done when:* on a phone-sized viewport, a teacher signs in, finds a student and edits a guardian phone.
 
-**Sprint 4: Offline spike**
+**Sprint 4: Offline spike** ✅ Done
 - Dexie local store; each role syncs only its records, through our API (teacher: their classes;
   bursar: all fee accounts).
 - Edit offline → reconnect → change reaches Postgres via `/sync/upload` and domain services.

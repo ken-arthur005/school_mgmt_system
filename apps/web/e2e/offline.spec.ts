@@ -102,6 +102,11 @@ test('a class teacher holds only their class, and offline edits reach the server
 
       await context.setOffline(false);
       await expect(syncBar(page, 'All saved')).toBeVisible({ timeout: 60_000 });
+      // Closed each time, so the next round can't be fooled by this one's message.
+      const sent = page.getByRole('listitem').filter({ hasText: 'You’re back online' });
+      await expect(sent).toContainText('Your change has been sent to the school.');
+      await sent.getByRole('button', { name: 'Close toast' }).click();
+      await expect(sent).toBeHidden();
       const onServer = await serverGuardian(page, guardianId);
       expect(onServer.secondaryPhone).toBe(`+23320${digits}`);
     });

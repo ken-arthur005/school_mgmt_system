@@ -155,6 +155,8 @@ export async function queueGuardianEdit(
     createdAt: now,
     refusals: 0,
     lastRefusedAt: null,
+    // The internet may return before sync first tries to send it. Sync also sets this on failure.
+    waited: !navigator.onLine,
   };
   await db.transaction('rw', ALL_STORES(db), async () => {
     await db.outbox.add(entry);

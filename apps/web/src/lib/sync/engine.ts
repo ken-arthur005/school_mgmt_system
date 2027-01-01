@@ -48,21 +48,36 @@ async function fetchRows(db: LocalDb, client: SyncClient, table: SyncTable, ids:
  * Sends waiting changes. Accepted ones leave the outbox. Refused ones wait and are tried again;
  * after the third refusal the change is undone on the phone (the server's row is fetched back)
  * and listed under "didn't save" with the server's reason.
+ * `onDelivered` hears how many changes that had been waiting for a connection were accepted.
  */
-async function upload(db: LocalDb, client: SyncClient, now: () => number): Promise<void> {
+async function upload(
+  db: LocalDb,
+  client: SyncClient,
+  now: () => number,
+  onDelivered: (count: number) => void,
+): Promise<void> {
   const waiting = await db.outbox.orderBy('createdAt').toArray();
   const ready = waiting.filter((entry) => readyToSend(entry, now())).slice(0, UPLOAD_BATCH);
   if (ready.length === 0) return;
 
-  const { results } = await client.upload(
-    ready.map(({ id, kind, rowId, changes }) => ({ id, kind, rowId, changes })),
-  );
+  let results: SyncUploadResponse['results'];
+  try {
+    ({ results } = await client.upload(
+      ready.map(({ id, kind, rowId, changes }) => ({ id, kind, rowId, changes })),
+    ));
+  } catch (error) {
+    // Kept with the change, so it is still known if the app is closed before the internet returns.
+    await db.outbox.bulkUpdate(ready.map(({ id }) => ({ key: id, changes: { waited: true } })));
+    throw error;
+  }
+  let delivered = 0;
   const undone: string[] = [];
   for (const result of results) {
     const entry = ready.find((candidate) => candidate.id === result.id);
     if (entry === undefined) continue;
     if (result.status === 'ok') {
       await db.outbox.delete(entry.id);
+      if (entry.waited === true) delivered += 1;
       continue;
     }
     const { entry: next, giveUp } = afterRefusal(entry, now());
@@ -83,6 +98,7 @@ async function upload(db: LocalDb, client: SyncClient, now: () => number): Promi
     });
     undone.push(entry.rowId);
   }
+  if (delivered > 0) onDelivered(delivered);
   // Undo: put back what the server has (other unsent changes are re-applied on top).
   if (undone.length > 0) await fetchRows(db, client, 'guardians', [...new Set(undone)]);
 }
@@ -113,10 +129,14 @@ async function pull(db: LocalDb, client: SyncClient, onPage: () => void): Promis
 export async function syncOnce(
   db: LocalDb,
   client: SyncClient,
-  options: { now?: () => number; onPage?: () => void } = {},
+  options: {
+    now?: () => number;
+    onPage?: () => void;
+    onDelivered?: (count: number) => void;
+  } = {},
 ): Promise<void> {
   const now = options.now ?? Date.now;
-  await upload(db, client, now);
+  await upload(db, client, now, options.onDelivered ?? (() => undefined));
   await pull(db, client, options.onPage ?? (() => undefined));
   await writeMeta(db, 'ready', true);
   await writeMeta(db, 'lastSyncedAt', now());
@@ -150,6 +170,16 @@ export function useSyncState(): SyncState {
     },
     () => state,
   );
+}
+
+const deliveredListeners = new Set<(count: number) => void>();
+
+/** Calls back when changes that were waiting for the internet have reached the server. */
+export function onChangesDelivered(listener: (count: number) => void): () => void {
+  deliveredListeners.add(listener);
+  return () => {
+    deliveredListeners.delete(listener);
+  };
 }
 
 /** How often an open app checks for changes. */
@@ -193,6 +223,11 @@ async function run(): Promise<void> {
       syncOnce(localDb, apiClient, {
         onPage: () => {
           setState({ pages: state.pages + 1 });
+        },
+        onDelivered: (count) => {
+          deliveredListeners.forEach((notify) => {
+            notify(count);
+          });
         },
       }),
     );

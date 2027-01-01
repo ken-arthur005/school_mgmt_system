@@ -25,6 +25,8 @@ export interface OutboxEntry {
   /** How many times the server has said no, and when it last did. */
   refusals: number;
   lastRefusedAt: number | null;
+  /** It could not be sent at first (no internet), so the person is told when it finally goes. */
+  waited?: boolean;
 }
 
 /** A change the server kept refusing, undone on the phone. Shown until the user dismisses it. */

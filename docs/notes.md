@@ -54,6 +54,10 @@ Decisions from the planning discussion:
   makes a new device.
 - **Sync bar** under the top bar: "All saved" / "Saved on this phone. Will send when the internet
   is back." / "Sending…" / "Some changes didn't save. Tap to see."
+- **"You're back online" pop-up** (added 01/01/2027): when changes that could not be sent at first
+  reach the server, a message says how many were sent, with a small animated cloud. Changes sent
+  straight away don't show it. The outbox entry carries `waited`, so it also works after the app
+  was closed and reopened. Text in `lib/sync/status.ts`, pop-up in `changes-sent-notice.tsx`.
 - **Installable app:** "Beverly Hills Academy", short name "BHA Staff", prompt to update, icons
   from the crest (`pnpm --filter @school-mgmt/web icons`).
 

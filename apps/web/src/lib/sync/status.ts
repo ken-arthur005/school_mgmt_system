@@ -18,6 +18,11 @@ export const syncCopy = {
   offlineHint: 'No internet. You can still look things up.',
   needsInternet: 'Needs internet',
   savedOnPhone: 'Saved on this phone. Will send when the internet is back.',
+  deliveredTitle: 'You’re back online',
+  delivered: (count: number) =>
+    count === 1
+      ? 'Your change has been sent to the school.'
+      : `Your ${String(count)} changes have been sent to the school.`,
   unsentWarning: (count: number) =>
     count === 1
       ? '1 change hasn’t been sent yet. If you sign out now it will be lost.'

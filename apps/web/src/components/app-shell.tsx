@@ -14,6 +14,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { ChangesSentNotice } from '@/components/changes-sent-notice';
 import { SyncStatus } from '@/components/sync-status';
 import { ThemePicker } from '@/components/theme-picker';
 import { Button } from '@/components/ui/button';
@@ -209,6 +210,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           {canSearch && !onSearch ? <TopSearch /> : <p className="font-bold">{me.school.name}</p>}
         </header>
         <SyncStatus />
+        <ChangesSentNotice />
         <main id="content" className="mx-auto w-full max-w-5xl px-4 pt-4 pb-28 md:px-8 md:pb-12">
           {children}
         </main>

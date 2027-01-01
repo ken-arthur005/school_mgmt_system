@@ -279,6 +279,47 @@ describe('changes made on the device', () => {
     expect((await db.guardians.get(AKOSUA))?.occupation).toBe('Nurse');
   });
 
+  test('the person is told once when changes that waited for the internet are sent', async () => {
+    const fake = fakeServer();
+    const onDelivered = vi.fn();
+    await syncOnce(db, fake.client);
+    await queueGuardianEdit(db, AKOSUA, { occupation: 'Nurse' });
+    await queueGuardianEdit(db, AKOSUA, { occupation: 'Teacher' });
+    fake.client.upload.mockRejectedValueOnce(new Error('offline'));
+    await expect(syncOnce(db, fake.client, { onDelivered })).rejects.toThrow('offline');
+    expect(onDelivered).not.toHaveBeenCalled();
+
+    await syncOnce(db, fake.client, { onDelivered });
+    await syncOnce(db, fake.client, { onDelivered });
+    expect(onDelivered.mock.calls).toEqual([[2]]);
+  });
+
+  test('a change saved offline counts as waiting even if the first try to send it works', async () => {
+    const fake = fakeServer();
+    const onDelivered = vi.fn();
+    await syncOnce(db, fake.client);
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await queueGuardianEdit(db, AKOSUA, { occupation: 'Nurse' });
+    onLine.mockRestore();
+    await syncOnce(db, fake.client, { onDelivered });
+    expect(onDelivered.mock.calls).toEqual([[1]]);
+  });
+
+  test('no message for a change sent straight away, or one the server refuses', async () => {
+    const fake = fakeServer();
+    const onDelivered = vi.fn();
+    await syncOnce(db, fake.client);
+    await queueGuardianEdit(db, AKOSUA, { occupation: 'Nurse' });
+    await syncOnce(db, fake.client, { onDelivered });
+
+    await queueGuardianEdit(db, AKOSUA, { occupation: 'Teacher' });
+    fake.client.upload.mockRejectedValueOnce(new Error('offline'));
+    await expect(syncOnce(db, fake.client, { onDelivered })).rejects.toThrow('offline');
+    fake.refuse.add(AKOSUA);
+    await syncOnce(db, fake.client, { onDelivered });
+    expect(onDelivered).not.toHaveBeenCalled();
+  });
+
   test('a new WhatsApp number shows consent cleared straight away', async () => {
     await syncOnce(db, fakeServer().client);
     await queueGuardianEdit(db, AKOSUA, { whatsappPhone: '+233201112222' });
