@@ -18,6 +18,7 @@ import { meRoutes } from './modules/me/routes';
 import { photoRoutes } from './modules/photos/routes';
 import type { PhotoStorage } from './modules/photos/storage';
 import { setupRoutes } from './modules/setup/routes';
+import type { StaffAuth } from './modules/staff/auth-accounts';
 import { staffRoutes } from './modules/staff/routes';
 import { studentRoutes } from './modules/students/routes';
 import { syncRoutes } from './modules/sync/routes';
@@ -30,6 +31,8 @@ export interface AppDeps {
   jwks: JWTVerifyGetKey;
   /** Where photo files are kept. */
   photos: PhotoStorage;
+  /** Creates and changes sign-in accounts. */
+  staffAuth: StaffAuth;
   /** The clock. Tests fix it so "the current academic year" doesn't drift. */
   now?: () => Date;
 }
@@ -62,13 +65,13 @@ export async function buildApp(env: Env, deps: AppDeps): Promise<FastifyInstance
   // The default list leaves out PATCH and PUT, so browsers would refuse to send edits.
   await app.register(cors, { origin: env.CORS_ORIGINS, methods: ['GET', 'POST', 'PATCH', 'PUT'] });
   await app.register(healthRoutes, { env });
-  const services = { db: deps.db, photos: deps.photos, log: app.log };
+  const services = { db: deps.db, photos: deps.photos, staffAuth: deps.staffAuth, log: app.log };
   await app.register(meRoutes, { services });
   await app.register(studentRoutes, { services });
   await app.register(guardianRoutes, { services });
   await app.register(linkRoutes, { services });
   await app.register(familyRoutes, { services });
-  await app.register(staffRoutes, { services });
+  await app.register(staffRoutes, { services, now });
   await app.register(photoRoutes, { services });
   await app.register(deviceRoutes, { services, now });
   await app.register(syncRoutes, { services });

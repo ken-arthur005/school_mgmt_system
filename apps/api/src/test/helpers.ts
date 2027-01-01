@@ -1,13 +1,17 @@
 import type { Db } from '@school-mgmt/db';
 import { connectTestDb } from '@school-mgmt/db/testing';
-import { DEVICE_HEADER, type StaffRole } from '@school-mgmt/shared';
+import { DEVICE_HEADER, type StaffRole, uuidv7 } from '@school-mgmt/shared';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { buildApp } from '../app';
 import { loadEnv } from '../env';
 import type { PhotoStorage } from '../modules/photos/storage';
+import { emailTaken, type StaffAuth } from '../modules/staff/auth-accounts';
 import { API_TEST_DATABASE, TEST_DEVICE_ID, TEST_NOW, TEST_SUPABASE_URL } from './constants';
+
+/** The password every seeded login starts with. */
+export const SEED_PASSWORD = 'seed-password';
 
 const ISSUER = `${TEST_SUPABASE_URL}/auth/v1`;
 const KEY_ID = 'test-key';
@@ -33,6 +37,43 @@ export function memoryPhotoStorage() {
       Promise.resolve(new Map(paths.map((path) => [path, `https://photos.test/${path}`]))),
   };
   return { files, storage };
+}
+
+interface AuthAccount {
+  email: string;
+  password: string;
+  on: boolean;
+}
+
+/** Sign-in accounts kept in memory: tests never call Supabase. */
+export function memoryStaffAuth() {
+  const accounts = new Map<string, AuthAccount>();
+  const change = (id: string, values: Partial<AuthAccount>) => {
+    const account = accounts.get(id);
+    if (account === undefined) return Promise.reject(new Error('No such account'));
+    accounts.set(id, { ...account, ...values });
+    return Promise.resolve();
+  };
+  const taken = (email: string, exceptId?: string) =>
+    [...accounts].some(([id, account]) => id !== exceptId && account.email === email);
+  const staffAuth: StaffAuth = {
+    create: (email, password) => {
+      if (taken(email)) return Promise.reject(emailTaken());
+      const id = uuidv7();
+      accounts.set(id, { email, password, on: true });
+      return Promise.resolve(id);
+    },
+    remove: (id) => {
+      accounts.delete(id);
+      return Promise.resolve();
+    },
+    setPassword: (id, password) => change(id, { password }),
+    setEmail: (id, email) =>
+      taken(email, id) ? Promise.reject(emailTaken()) : change(id, { email }),
+    setSwitchedOn: (id, on) => change(id, { on }),
+    passwordMatches: (id, password) => Promise.resolve(accounts.get(id)?.password === password),
+  };
+  return { accounts, staffAuth };
 }
 
 type SigningKey = Awaited<ReturnType<typeof generateKeyPair>>['privateKey'];
@@ -62,15 +103,26 @@ export interface TestContext {
   db: Db;
   /** The files "uploaded" so far, by path. */
   photoFiles: Map<string, Buffer>;
+  /** Sign-in accounts by auth id, and the calls that change them. */
+  accounts: Map<string, AuthAccount>;
+  staffAuth: StaffAuth;
   close: () => Promise<void>;
 }
 
 export async function startTestApp(database: string = API_TEST_DATABASE): Promise<TestContext> {
   const connection = connectTestDb(database);
   const photos = memoryPhotoStorage();
+  const auth = memoryStaffAuth();
+  const logins = await connection.db.execute<{ id: string }>(
+    sql`select id from users where not is_system`,
+  );
+  for (const { id } of logins) {
+    auth.accounts.set(id, { email: `${id}@logins.test`, password: SEED_PASSWORD, on: true });
+  }
   const app = await buildApp(testEnv, {
     db: connection.db,
     photos: photos.storage,
+    staffAuth: auth.staffAuth,
     jwks: createLocalJWKSet({ keys: [publicJwk] }),
     now: () => TEST_NOW,
   });
@@ -78,6 +130,7 @@ export async function startTestApp(database: string = API_TEST_DATABASE): Promis
     app,
     db: connection.db,
     photoFiles: photos.files,
+    ...auth,
     close: async () => {
       await app.close();
       await connection.close();

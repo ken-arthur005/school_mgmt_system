@@ -2,7 +2,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { handleDeviceSignedOut } from '@/lib/api';
+import { meQuery } from '@/features/me/hooks';
+import { handleDeviceSignedOut, handlePasswordChangeNeeded } from '@/lib/api';
 import { supabase } from '@/lib/auth/supabase';
 import { createQueryClient } from '@/lib/query';
 import { SearchProvider } from '@/lib/search-text';
@@ -16,6 +17,11 @@ const router = createAppRouter(queryClient);
 
 // A phone signed out remotely (lost or stolen) wipes itself the moment the server says so.
 handleDeviceSignedOut(forgetThisDevice);
+
+// Asking again who is signed in brings up the "Choose a new password" screen.
+handlePasswordChangeNeeded(() => {
+  void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+});
 
 // Signed out (by the button, an expired login or another tab): stop syncing, forget what was
 // loaded, then show the sign-in screen. Whether the device's copy is kept is decided in

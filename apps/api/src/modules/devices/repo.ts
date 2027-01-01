@@ -104,3 +104,14 @@ export async function signOutDevice(
     .set({ signedOutAt: params.at, signedOutBy: params.by })
     .where(and(eq(devices.id, params.id), isNull(devices.signedOutAt)));
 }
+
+/** Signs out every device this person used last (their login was switched off). */
+export async function signOutDevicesOf(
+  tx: Tx,
+  params: { userId: string; by: string; at: Date },
+): Promise<void> {
+  await tx
+    .update(devices)
+    .set({ signedOutAt: params.at, signedOutBy: params.by })
+    .where(and(eq(devices.lastUserId, params.userId), isNull(devices.signedOutAt)));
+}

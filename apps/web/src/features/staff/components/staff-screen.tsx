@@ -1,16 +1,23 @@
 import { formatGhanaPhone } from '@school-mgmt/shared';
+import { Pencil } from 'lucide-react';
+import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Details, Panel } from '@/components/panel';
 import { Loaded } from '@/components/states';
+import { Button } from '@/components/ui/button';
 import { useCan } from '@/features/me/hooks';
 import { PhotoAvatar } from '@/features/photos/components/photo-avatar';
 import { EMPLOYMENT_LABELS, fullName } from '@/lib/labels';
 import { staffCopy as copy } from '../copy';
 import { useStaffMember } from '../hooks';
+import { LoginPanel } from './login-panel';
+import { StaffDialog } from './staff-dialog';
 
 export function StaffScreen({ staffId }: { staffId: string }) {
   const member = useStaffMember(staffId);
   const mayChangePhoto = useCan('staff.photo');
+  const mayManage = useCan('accounts.manage');
+  const [editing, setEditing] = useState(false);
   return (
     <>
       <PageHeader back help={copy.help} />
@@ -29,7 +36,23 @@ export function StaffScreen({ staffId }: { staffId: string }) {
                 <p className="text-muted-foreground">{person.jobTitle}</p>
               </div>
             </section>
-            <Panel title={copy.details}>
+            <Panel
+              title={copy.details}
+              action={
+                mayManage && (
+                  <Button
+                    needsInternet
+                    variant="outline"
+                    onClick={() => {
+                      setEditing(true);
+                    }}
+                  >
+                    <Pencil aria-hidden />
+                    {copy.edit}
+                  </Button>
+                )
+              }
+            >
               <Details
                 items={[
                   [copy.jobTitle, person.jobTitle],
@@ -49,6 +72,15 @@ export function StaffScreen({ staffId }: { staffId: string }) {
                 ]}
               />
             </Panel>
+            {person.login !== null && <LoginPanel person={person} login={person.login} />}
+            {editing && (
+              <StaffDialog
+                person={person}
+                onClose={() => {
+                  setEditing(false);
+                }}
+              />
+            )}
           </div>
         )}
       </Loaded>

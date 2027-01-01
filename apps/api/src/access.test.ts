@@ -7,6 +7,7 @@ const user = (roles: StaffRole[]): AuthUser => ({
   schoolId: 's',
   roles,
   staffId: 'st',
+  mustChangePassword: false,
   academicYearId: 'y',
   formClassIds: ['form-4a'],
   taughtClassIds: ['form-4a', 'math-5a'],

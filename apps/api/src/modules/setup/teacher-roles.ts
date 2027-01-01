@@ -1,13 +1,11 @@
 import { schema, type Tx } from '@school-mgmt/db';
-import type { StaffRole } from '@school-mgmt/shared';
+import { TEACHER_ROLES } from '@school-mgmt/shared';
 import { and, eq, gte, inArray, isNull } from 'drizzle-orm';
 import type { AuthUser } from '../../access';
 import * as repo from './repo';
 import { currentYearStart } from './years';
 
 const { academicYears, classes, staffAssignments, userRoles } = schema;
-
-const TEACHER_ROLES = ['class_teacher', 'subject_teacher'] as const satisfies readonly StaffRole[];
 
 /** The teacher roles someone's classes give them (docs/decisions/0001-data-model.md). */
 export function teacherRolesFor(

@@ -7,6 +7,8 @@ export interface AuthUser {
   schoolId: string;
   roles: StaffRole[];
   staffId: string | null;
+  /** Signed in with a temporary password, which must be changed before anything else. */
+  mustChangePassword: boolean;
   /** The school's current academic year; null before the first year starts. */
   academicYearId: string | null;
   /** This year's classes where they're form teacher (only loaded for class teachers). */

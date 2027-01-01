@@ -1,11 +1,14 @@
 import type { Db } from '@school-mgmt/db';
 import type { FastifyBaseLogger } from 'fastify';
+import type { StaffAuth } from './modules/staff/auth-accounts';
 import type { PhotoStorage } from './modules/photos/storage';
 
 /** What every module's service needs. */
 export interface Services {
   db: Db;
   photos: PhotoStorage;
+  /** Sign-in accounts (Supabase Auth). */
+  staffAuth: StaffAuth;
   log: FastifyBaseLogger;
 }
 

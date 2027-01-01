@@ -52,8 +52,8 @@ How it works:
 - **New permissions:** `setup.manage`, `accounts.manage` (owner, head, system_admin),
   `classes.manage`, `students.enrol`, `students.import` (also admin), `class_lists.confirm`
   (class teachers).
-- **Migrations 0007 and 0008** are not on Supabase yet. Apply them before pushing. Phones must take
-  the app update before the first import: the old app can't read a blank date of birth.
+- **Migrations 0007 and 0008** are on Supabase (dev), applied by the developer. Phones must take the
+  app update before the first import: the old app can't read a blank date of birth.
 - **Import tables aren't audited,** so personal data cleared from them doesn't live on in
   `audit_log`. What an import creates is audited as usual.
 - **`pnpm db:reset --no-students`** seeds the school, classes and staff with nobody enrolled, to
@@ -71,10 +71,25 @@ How it works:
 - **Subjects are set per level** and applied to each of its classes. One that somebody teaches, or a
   Ghanaian language students chose, can't be taken off.
 - **Teacher roles are automatic** (`setup/teacher-roles.ts`, rules in ADR 0001): call
-  `syncTeacherRoles()` after anything that changes who teaches what, and when a login is created
-  (step 3). Nothing else may write `class_teacher` or `subject_teacher`.
-- **API tests:** `setup.test.ts` and `access-matrix.test.ts` each have their own database
-  (`startTestApp(database)`), because they change classes and teachers the other files count on.
+  `syncTeacherRoles()` after anything that changes who teaches what, and when a login is created.
+  Nothing else may write `class_teacher` or `subject_teacher`.
+- **Staff accounts** (`modules/staff`, `features/staff`) need `accounts.manage`; the office sees staff
+  but nothing about logins. Supabase Auth is reached only through the `StaffAuth` adapter
+  (`staff/auth-accounts.ts`); tests use an in-memory one. An account made in Supabase is removed
+  again if our own save fails.
+- **Who may change a login** is one shared rule, `loginBlock()` in `permissions.ts`: nobody changes
+  their own, and only owner and system_admin touch a login holding either of those roles. Changing a
+  sign-in email counts, because whoever controls the email controls the login.
+- **A login needs at least one role**, given by hand or from a class. Someone who later loses their
+  last one (a teacher with no classes) is told to ask the office (`no_role`).
+- **Temporary passwords** are shown once, never stored or logged. While `must_change_password` is
+  set, the API answers only `GET /me`, `POST /devices` and `POST /me/password` (routes marked
+  `beforePasswordChange`). Changing a password ends every session, so the app signs in again.
+- **Switching a login off** sets `users.archived_at`, bans the Supabase account and signs out the
+  devices the person used last, which wipes them. An office computer they shared but weren't the last
+  to use stays signed in for the others; their own login is refused there too.
+- **API tests:** `setup.test.ts`, `staff.test.ts` and `access-matrix.test.ts` each have their own database
+  (`startTestApp(database)`), because they change classes, teachers and logins the other files count on.
 
 ## Sprint 4: Offline spike
 

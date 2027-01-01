@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { STAFF_ROLES, type StaffRole } from './enums';
-import { ACTIONS, type Action, can, reachFor } from './permissions';
+import { ACTIONS, type Action, can, type LoginBlock, loginBlock, reachFor } from './permissions';
 
 const MONEY_ACTIONS: readonly Action[] = [
   'fees.read',
@@ -102,6 +102,29 @@ describe('reachFor', () => {
     '$roles → $action reaches $reach',
     ({ roles, action, reach }) => {
       expect(reachFor(roles, action)).toEqual(reach);
+    },
+  );
+});
+
+describe('who may change whose login', () => {
+  test.each<{ caller: StaffRole[]; target: StaffRole[]; same?: true; block: LoginBlock }>([
+    { caller: ['head'], target: ['admin'], block: null },
+    { caller: ['head'], target: ['head'], block: null },
+    { caller: ['head'], target: ['owner'], block: 'top_role' },
+    { caller: ['head'], target: ['bursar', 'system_admin'], block: 'top_role' },
+    { caller: ['owner'], target: ['system_admin'], block: null },
+    { caller: ['system_admin'], target: ['owner'], block: null },
+    { caller: ['owner'], target: ['owner'], same: true, block: 'self' },
+    { caller: ['head'], target: ['head'], same: true, block: 'self' },
+  ])(
+    '$caller changing $target (same person: $same) → $block',
+    ({ caller, target, same, block }) => {
+      expect(
+        loginBlock(
+          { userId: 'a', roles: caller },
+          { userId: same === true ? 'a' : 'b', roles: target },
+        ),
+      ).toBe(block);
     },
   );
 });

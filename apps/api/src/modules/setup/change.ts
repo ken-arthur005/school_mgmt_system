@@ -19,7 +19,7 @@ export const alreadyExists = (message: string) => conflict('already_exists', mes
 export const inUse = (message: string) => conflict('in_use', message);
 
 /**
- * Runs one change to the school's setup. Changes take turns (the school's row is held until the
+ * Runs one change to the school's setup or staff accounts. Changes take turns (the school's row is held until the
  * end), so checks such as "these dates don't overlap" still hold when the change is saved.
  */
 export async function setupChange<T>(

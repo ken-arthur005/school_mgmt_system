@@ -5,6 +5,7 @@ import {
   API_TEST_DATABASE,
   MATRIX_TEST_DATABASE,
   SETUP_TEST_DATABASE,
+  STAFF_TEST_DATABASE,
   TEST_DEVICE_ID,
 } from './constants';
 
@@ -36,7 +37,12 @@ async function prepare(database: string): Promise<void> {
 
 /** Once per run. */
 export default async function setup(): Promise<void> {
-  for (const database of [API_TEST_DATABASE, SETUP_TEST_DATABASE, MATRIX_TEST_DATABASE]) {
+  for (const database of [
+    API_TEST_DATABASE,
+    SETUP_TEST_DATABASE,
+    STAFF_TEST_DATABASE,
+    MATRIX_TEST_DATABASE,
+  ]) {
     await prepare(database);
   }
 }

@@ -140,3 +140,23 @@ export function reachFor(roles: readonly StaffRole[], action: Action): RoleReach
     .map((role) => REACH[role]);
   return [...new Set(reaches)];
 }
+
+/** The most powerful roles. Only someone holding one may give, take or manage them. */
+export const TOP_ROLES = ['owner', 'system_admin'] as const satisfies readonly StaffRole[];
+export const holdsTopRole = (roles: readonly StaffRole[]): boolean =>
+  roles.some((role) => TOP_ROLES.some((top) => top === role));
+
+/** Why someone may not change a login, or null when they may. */
+export type LoginBlock = 'self' | 'top_role' | null;
+
+/**
+ * Nobody changes their own roles or switches themselves off, and a head can't reach the top roles,
+ * neither by giving them nor by taking over (resetting) the login of someone who holds one.
+ */
+export function loginBlock(
+  caller: { userId: string; roles: readonly StaffRole[] },
+  target: { userId: string | null; roles: readonly StaffRole[] },
+): LoginBlock {
+  if (target.userId !== null && target.userId === caller.userId) return 'self';
+  return holdsTopRole(target.roles) && !holdsTopRole(caller.roles) ? 'top_role' : null;
+}

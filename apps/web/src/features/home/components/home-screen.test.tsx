@@ -12,6 +12,7 @@ import { greetingFor, HomeTasks } from './home-screen';
 const me = (roles: StaffRole[]): Me => ({
   userId: '0190a0a0-0000-7000-8000-000000000001',
   displayName: 'Test Person',
+  mustChangePassword: false,
   roles,
   school: { name: 'Beverly Hills Academy', shortName: 'BHA' },
   staffId: null,

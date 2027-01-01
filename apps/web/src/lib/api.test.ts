@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
-import { api, ApiError, errorMessage, handleDeviceSignedOut, OfflineError } from './api';
+import {
+  api,
+  ApiError,
+  errorMessage,
+  handleDeviceSignedOut,
+  handlePasswordChangeNeeded,
+  OfflineError,
+} from './api';
 import * as auth from './auth/supabase';
 import { deviceId } from './device';
 
@@ -87,6 +94,17 @@ describe('api', () => {
     handleDeviceSignedOut(wipe);
     await expect(api('/x', schema)).rejects.toMatchObject({ code: 'device_signed_out' });
     expect(wipe).toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  test('a password reset while the app is open is reported, without signing out', async () => {
+    const signOut = setUp(
+      answer(403, { error: { code: 'password_change_needed', message: 'Choose one.' } }),
+    );
+    const ask = vi.fn();
+    handlePasswordChangeNeeded(ask);
+    await expect(api('/x', schema)).rejects.toMatchObject({ code: 'password_change_needed' });
+    expect(ask).toHaveBeenCalledOnce();
     expect(signOut).not.toHaveBeenCalled();
   });
 

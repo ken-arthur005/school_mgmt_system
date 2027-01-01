@@ -15,13 +15,21 @@ export async function accessToken(): Promise<string | null> {
   return data.session?.access_token ?? null;
 }
 
-export type SignInProblem = 'wrong_details' | 'offline' | 'other';
+export type SignInProblem = 'wrong_details' | 'switched_off' | 'offline' | 'other';
 
 export async function signIn(email: string, password: string): Promise<SignInProblem | null> {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error === null) return null;
+  if (error.code === 'user_banned') return 'switched_off';
   if (error.status === 400 || error.status === 401) return 'wrong_details';
   return error.status === undefined || error.status === 0 ? 'offline' : 'other';
+}
+
+/** Changing a password ends every session, this one included, so the app signs in again with it. */
+export async function signInAgain(password: string): Promise<boolean> {
+  const { data } = await supabase.auth.getSession();
+  const email = data.session?.user.email;
+  return email !== undefined && (await signIn(email, password)) === null;
 }
 
 /** Signs out on this device. Works without internet. */

@@ -46,6 +46,13 @@ export function handleDeviceSignedOut(handler: () => Promise<void>): void {
   onDeviceSignedOut = handler;
 }
 
+let onPasswordChangeNeeded: () => void = () => undefined;
+
+/** What to do when the office reset this person's password while the app was open. */
+export function handlePasswordChangeNeeded(handler: () => void): void {
+  onPasswordChangeNeeded = handler;
+}
+
 async function send(path: string, options: Options, withDevice: boolean): Promise<Response> {
   const token = await accessToken();
   const headers: Record<string, string> = {};
@@ -116,6 +123,7 @@ async function request<T extends z.ZodType>(
         await signOut();
       }
     }
+    if (error.code === 'password_change_needed') onPasswordChangeNeeded();
     throw error;
   }
   return schema.parse(await response.json());

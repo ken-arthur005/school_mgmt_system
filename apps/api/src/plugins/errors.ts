@@ -26,6 +26,22 @@ export const notFound = (message = 'We could not find what you asked for.') =>
 export const badRequest = (message: string, details?: unknown) =>
   new ApiError(400, 'validation_error', message, details);
 
+/** The office switched this person's login off. */
+export const loginOff = () =>
+  new ApiError(403, 'login_off', 'Your login has been switched off. Please ask the head teacher.');
+
+/** A login with no role left, e.g. a teacher who no longer has any classes. */
+export const noRole = () =>
+  new ApiError(
+    403,
+    'no_role',
+    'You have no class or role in the app at the moment. Please ask the office.',
+  );
+
+/** Signed in with a temporary password: only choosing a new one is allowed. */
+export const passwordChangeNeeded = () =>
+  new ApiError(403, 'password_change_needed', 'Please choose a new password first.');
+
 /**
  * The device was signed out remotely (a lost phone). The app wipes its local copy; signing in
  * again on that browser registers a new device.

@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { ErrorState, PageSkeleton } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { ChoosePasswordScreen } from '@/features/auth/components/choose-password-screen';
 import { useMe } from '@/features/me/hooks';
 import { accessToken, signOut } from '@/lib/auth/supabase';
 import { beginSession } from '@/lib/session';
@@ -51,6 +52,8 @@ function Session({ me }: { me: Me }) {
 /** Everything behind sign-in. */
 function SignedIn() {
   const me = useMe();
+  // Before anything is downloaded: the API refuses everything else until then.
+  if (me.data?.mustChangePassword === true) return <ChoosePasswordScreen />;
   if (me.data !== undefined) return <Session me={me.data} />;
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-3 px-4">

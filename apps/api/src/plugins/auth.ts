@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { errors as joseErrors, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import type { AuthUser } from '../access';
 import { checkDevice } from '../modules/devices/service';
-import { forbidden, unauthorized } from './errors';
+import { forbidden, loginOff, noRole, passwordChangeNeeded, unauthorized } from './errors';
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -21,6 +21,11 @@ declare module 'fastify' {
      * registers one; every other signed-in request must come from a registered device.
      */
     deviceOptional?: boolean;
+    /**
+     * Works while the temporary password still has to be changed: finding out who you are,
+     * registering the device and choosing the new password. Nothing else.
+     */
+    beforePasswordChange?: boolean;
   }
 
   interface FastifyRequest {
@@ -83,18 +88,17 @@ function deviceIdOf(request: FastifyRequest): string | null {
 async function loadUser(
   deps: AuthDeps,
   authUserId: string,
-): Promise<Omit<AuthUser, 'deviceId'> | null> {
+): Promise<(Omit<AuthUser, 'deviceId'> & { switchedOff: boolean }) | null> {
   const { db } = deps;
   const [user] = await db
-    .select({ id: schema.users.id, schoolId: schema.users.schoolId })
+    .select({
+      id: schema.users.id,
+      schoolId: schema.users.schoolId,
+      mustChangePassword: schema.users.mustChangePassword,
+      archivedAt: schema.users.archivedAt,
+    })
     .from(schema.users)
-    .where(
-      and(
-        eq(schema.users.authUserId, authUserId),
-        eq(schema.users.isSystem, false),
-        isNull(schema.users.archivedAt),
-      ),
-    );
+    .where(and(eq(schema.users.authUserId, authUserId), eq(schema.users.isSystem, false)));
   if (user === undefined) {
     return null;
   }
@@ -155,9 +159,11 @@ async function loadUser(
     schoolId: user.schoolId,
     roles,
     staffId,
+    mustChangePassword: user.mustChangePassword,
     academicYearId,
     formClassIds,
     taughtClassIds,
+    switchedOff: user.archivedAt !== null,
   };
 }
 
@@ -195,11 +201,12 @@ export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
       throw unauthorized();
     }
     const authUserId = await verifyToken(token, deps);
-    const loaded = await loadUser(deps, authUserId);
-    if (loaded === null) {
+    const found = await loadUser(deps, authUserId);
+    if (found === null) {
       throw forbidden('Your login is not linked to a staff account yet. Please ask the office.');
     }
     // Before the permission check, so a phone that was signed out remotely always hears about it.
+    const { switchedOff, ...loaded } = found;
     const deviceId =
       config.deviceOptional === true
         ? null
@@ -209,6 +216,12 @@ export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
             userId: loaded.userId,
             now: deps.now(),
           });
+    // After the device check: switching a login off signs its devices out, and they must hear it.
+    if (switchedOff) throw loginOff();
+    if (loaded.roles.length === 0) throw noRole();
+    if (loaded.mustChangePassword && config.beforePasswordChange !== true) {
+      throw passwordChangeNeeded();
+    }
     const user: AuthUser = { ...loaded, deviceId };
     request.auth = user;
 

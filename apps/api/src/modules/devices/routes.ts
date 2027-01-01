@@ -27,7 +27,7 @@ export const deviceRoutes: FastifyPluginAsyncZod<{ services: Services; now: () =
   app.post(
     '/devices',
     {
-      config: { permission: 'profile.use', deviceOptional: true },
+      config: { permission: 'profile.use', deviceOptional: true, beforePasswordChange: true },
       schema: { body: deviceRegisterSchema, response: { 200: deviceSchema, ...errors } },
     },
     (request) => service.registerDevice(services, authOf(request), request.body, now()),

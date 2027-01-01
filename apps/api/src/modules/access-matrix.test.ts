@@ -2,7 +2,14 @@ import type { StaffRole } from '@school-mgmt/shared';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { MATRIX_TEST_DATABASE } from '../test/constants';
-import { bearer, lookup, signToken, startTestApp, type TestContext } from '../test/helpers';
+import {
+  bearer,
+  lookup,
+  SEED_PASSWORD,
+  signToken,
+  startTestApp,
+  type TestContext,
+} from '../test/helpers';
 
 // Every endpoint × every role. The people are seed fixtures:
 // - class_teacher: Kofi Darkwa, form teacher of Basic 4A
@@ -35,6 +42,8 @@ let akuaId: string;
 let abenaKuffourId: string;
 let kofiStaffId: string;
 let asamoahFamilyId: string;
+/** Someone with a login who isn't one of the eight callers. */
+let otherStaffId: string;
 let levelIds: string[];
 
 const NEW_NOTE_ID = '0190a0a0-0000-7000-8000-00000000a001';
@@ -56,6 +65,16 @@ const NEW_TERM = {
 };
 const NEW_LEVEL = { code: 'SHS1', name: 'SHS 1', stage: 'jhs' };
 const NEW_SUBJECT = { code: 'CHESS', name: 'Chess', electiveGroup: null };
+const NEW_STAFF_ID = '0190a0a0-0000-7000-8000-00000000a00a';
+const NEW_STAFF = {
+  surname: 'Matrix',
+  firstName: 'Test',
+  otherNames: null,
+  jobTitle: 'Teacher',
+  employmentType: 'full_time',
+  phone: null,
+  email: null,
+};
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
 
 beforeAll(async () => {
@@ -82,6 +101,15 @@ beforeAll(async () => {
   abenaKuffourId = await find.guardian('Abena', 'Kuffour');
   kofiStaffId = await find.staff('Kofi', 'Darkwa');
   asamoahFamilyId = await find.family('Asamoah family');
+  const callers = sql.join(
+    Object.values(userIds).map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  const others = await ctx.db.execute<{ id: string }>(
+    sql`select id from staff where user_id is not null and user_id not in (${callers})
+        order by id limit 1`,
+  );
+  otherStaffId = others[0]?.id ?? '';
   const levels = await ctx.db.execute<{ id: string }>(
     sql`select id from levels order by sort_order`,
   );
@@ -101,6 +129,8 @@ interface Endpoint {
   /** Sent as a JPEG file instead of JSON. */
   photo?: true;
   allowed: readonly Who[];
+  /** What the allowed roles get, when it isn't 200. */
+  answer?: number;
   /** Roles that pass the permission check but have nothing to act on. */
   notFound?: readonly Who[];
 }
@@ -290,8 +320,67 @@ const SETUP_ENDPOINTS: readonly Endpoint[] = [
   },
 ];
 
+const ACCOUNT_ENDPOINTS: readonly Endpoint[] = [
+  {
+    name: 'POST /staff',
+    method: 'POST',
+    url: () => '/staff',
+    body: { id: NEW_STAFF_ID, ...NEW_STAFF },
+    allowed: MANAGERS,
+  },
+  {
+    name: 'PATCH /staff/:id',
+    method: 'PATCH',
+    url: () => `/staff/${NEW_STAFF_ID}`,
+    body: NEW_STAFF,
+    allowed: MANAGERS,
+  },
+  {
+    // A login can only be given once, so this asks for one they already have.
+    name: 'POST /staff/:id/login (has one)',
+    method: 'POST',
+    url: () => `/staff/${otherStaffId}/login`,
+    body: { roles: [] },
+    allowed: MANAGERS,
+    answer: 409,
+  },
+  {
+    name: 'PUT /staff/:id/login/roles',
+    method: 'PUT',
+    url: () => `/staff/${otherStaffId}/login/roles`,
+    body: { roles: ['housemaster'] },
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /staff/:id/login/reset-password',
+    method: 'POST',
+    url: () => `/staff/${otherStaffId}/login/reset-password`,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /staff/:id/login/off',
+    method: 'POST',
+    url: () => `/staff/${otherStaffId}/login/off`,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /staff/:id/login/on',
+    method: 'POST',
+    url: () => `/staff/${otherStaffId}/login/on`,
+    allowed: MANAGERS,
+  },
+  {
+    name: 'POST /me/password',
+    method: 'POST',
+    url: () => '/me/password',
+    body: { currentPassword: SEED_PASSWORD, newPassword: 'a-new-password' },
+    allowed: WHO,
+  },
+];
+
 const ENDPOINTS: readonly Endpoint[] = [
   ...SETUP_ENDPOINTS,
+  ...ACCOUNT_ENDPOINTS,
   { name: 'GET /me', method: 'GET', url: () => '/me', allowed: WHO },
   { name: 'GET /home/summary', method: 'GET', url: () => '/home/summary', allowed: WHO },
   {
@@ -576,7 +665,11 @@ const cases = ENDPOINTS.flatMap((endpoint) =>
   WHO.map((who) => ({
     endpoint: endpoint.name,
     who,
-    expected: endpoint.notFound?.includes(who) ? 404 : endpoint.allowed.includes(who) ? 200 : 403,
+    expected: endpoint.notFound?.includes(who)
+      ? 404
+      : endpoint.allowed.includes(who)
+        ? (endpoint.answer ?? 200)
+        : 403,
     run: endpoint,
   })),
 );

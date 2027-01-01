@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Field, FormError, Input } from '@/components/ui/field';
-import { ApiError, registerThisDevice } from '@/lib/api';
+import { ApiError, errorMessage, registerThisDevice } from '@/lib/api';
 import { signIn } from '@/lib/auth/supabase';
 import { newDeviceId } from '@/lib/device';
 import { BRAND } from '@/lib/brand';
@@ -37,7 +37,9 @@ export function SignInScreen() {
     } catch (error) {
       // This browser was signed out remotely earlier: it becomes a new device.
       if (!(error instanceof ApiError && error.code === 'device_signed_out')) {
-        setProblem(copy.problems.other);
+        // A plain refusal (no role yet, login off) says what to do; anything else doesn't.
+        const refused = error instanceof ApiError && error.status === 403;
+        setProblem(refused ? errorMessage(error) : copy.problems.other);
         return;
       }
       newDeviceId();

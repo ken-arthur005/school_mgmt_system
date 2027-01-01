@@ -19,6 +19,7 @@ export async function getMe(services: Services, user: AuthUser): Promise<Me> {
     userId: user.userId,
     displayName: profile.displayName,
     roles: user.roles,
+    mustChangePassword: user.mustChangePassword,
     school: { name: profile.schoolName, shortName: profile.schoolShortName },
     staffId: user.staffId,
     jobTitle: profile.jobTitle,

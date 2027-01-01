@@ -8,6 +8,8 @@ const classRefSchema = z.object({ id: z.uuid(), name: z.string() });
 export const meSchema = z.object({
   userId: z.uuid(),
   displayName: z.string(),
+  /** Signed in with a temporary password: the API allows nothing else until it is changed. */
+  mustChangePassword: z.boolean(),
   roles: z.array(staffRoleSchema),
   school: z.object({ name: z.string(), shortName: z.string() }),
   /** Null for a login with no staff record. */
@@ -19,6 +21,29 @@ export const meSchema = z.object({
   taughtClasses: z.array(classRefSchema),
 });
 export type Me = z.infer<typeof meSchema>;
+
+/** bcrypt, which stores the password, reads no more than 72 characters. */
+const PASSWORD_MAX = 72;
+export const PASSWORD_MIN = 8;
+
+/**
+ * `POST /me/password`. The old (temporary) password is asked for again, so a session left open on
+ * another device can't be used to take over a login that was just reset.
+ */
+export const passwordChangeSchema = z
+  .strictObject({
+    currentPassword: z.string().min(1, 'Please enter the temporary password.').max(PASSWORD_MAX),
+    newPassword: z
+      .string()
+      .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`)
+      .max(PASSWORD_MAX, `Use ${PASSWORD_MAX} characters at most.`),
+  })
+  .refine((value) => value.currentPassword !== value.newPassword, {
+    path: ['newPassword'],
+    message: 'Please choose a password different from the temporary one.',
+  });
+export type PasswordChange = z.infer<typeof passwordChangeSchema>;
+export const doneSchema = z.object({ ok: z.literal(true) });
 
 /** This year's classes the caller can see students in. */
 export const classListResponseSchema = z.object({

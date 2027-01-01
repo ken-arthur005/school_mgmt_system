@@ -1,5 +1,6 @@
 import type {
   EmploymentType,
+  GivenRole,
   LevelStage,
   Relationship,
   Religion,
@@ -48,6 +49,16 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   subject_teacher: 'Subject teacher',
   housemaster: 'Housemaster',
   system_admin: 'System administrator',
+};
+
+/** What each role lets someone do, for the person giving it. */
+export const ROLE_HINTS: Record<GivenRole, string> = {
+  owner: 'Sees and manages everything.',
+  head: 'Sees everything. Manages the school setup, staff and logins.',
+  admin: 'Student and parent records, families, classes and imports.',
+  bursar: 'Fees, payments and receipts. Sees student records.',
+  housemaster: 'Sees the students who board.',
+  system_admin: 'Looks after the app. Sees student records, not money.',
 };
 
 export const STAGE_LABELS: Record<LevelStage, string> = {

@@ -17,6 +17,24 @@ export const STAFF_ROLES = [
 export const staffRoleSchema = z.enum(STAFF_ROLES);
 export type StaffRole = z.infer<typeof staffRoleSchema>;
 
+/** Roles that follow from who teaches what (docs/decisions/0001-data-model.md). Never given by hand. */
+export const TEACHER_ROLES = [
+  'class_teacher',
+  'subject_teacher',
+] as const satisfies readonly StaffRole[];
+
+/** Roles someone gives a member of staff. */
+export const GIVEN_ROLES = [
+  'owner',
+  'head',
+  'admin',
+  'bursar',
+  'housemaster',
+  'system_admin',
+] as const satisfies readonly StaffRole[];
+export const givenRoleSchema = z.enum(GIVEN_ROLES);
+export type GivenRole = z.infer<typeof givenRoleSchema>;
+
 export const SEXES = ['male', 'female'] as const;
 export const sexSchema = z.enum(SEXES);
 export type Sex = z.infer<typeof sexSchema>;

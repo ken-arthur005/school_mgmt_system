@@ -3,9 +3,10 @@ export const API_TEST_DATABASE = 'school_mgmt_test_api';
 
 /**
  * Databases of their own for test files that change what the others count on: the school's
- * classes, years and teachers.
+ * classes, years, teachers and logins.
  */
 export const SETUP_TEST_DATABASE = 'school_mgmt_test_api_setup';
+export const STAFF_TEST_DATABASE = 'school_mgmt_test_api_staff';
 export const MATRIX_TEST_DATABASE = 'school_mgmt_test_api_matrix';
 
 /** A fixed "now" inside the seed's current academic year (2026/2027), first term. */
