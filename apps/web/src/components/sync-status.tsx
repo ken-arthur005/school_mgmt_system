@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { guardianCopy } from '@/features/guardians/copy';
-import { localDb } from '@/lib/sync/db';
+import { localDb, type SyncProblem } from '@/lib/sync/db';
 import { useSyncState } from '@/lib/sync/engine';
 import { syncCopy, syncMessage } from '@/lib/sync/status';
 import { useOnline } from '@/lib/use-online';
@@ -12,6 +12,13 @@ import { cn } from '@/lib/utils';
 
 const fieldLabel = (field: string) =>
   (guardianCopy.labels as Record<string, string | undefined>)[field] ?? field;
+
+const whoFor = ({ kind, who }: SyncProblem) => {
+  if (who !== '') return who;
+  return kind === 'class_list_check' ? syncCopy.someClass : syncCopy.someParent;
+};
+const whatChanged = ({ kind, fields }: SyncProblem) =>
+  kind === 'class_list_check' ? syncCopy.classList : fields.map(fieldLabel).join(', ');
 
 /** Changes the server refused, undone on this device, with its reasons. */
 function ProblemsDialog({ onClose }: { onClose: () => void }) {
@@ -21,12 +28,11 @@ function ProblemsDialog({ onClose }: { onClose: () => void }) {
       <ul className="flex flex-col gap-3">
         {(problems ?? []).map((problem) => (
           <li key={problem.id} className="rounded-lg border p-3">
-            <p className="font-semibold">
-              {problem.who === '' ? 'A parent or guardian' : problem.who}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {problem.fields.map(fieldLabel).join(', ')}
-            </p>
+            <p className="font-semibold">{whoFor(problem)}</p>
+            <p className="text-sm text-muted-foreground">{whatChanged(problem)}</p>
+            {problem.note !== undefined && (
+              <p className="mt-1 break-words">{syncCopy.youWrote(problem.note)}</p>
+            )}
             <p className="mt-1">{problem.message}</p>
             <Button
               variant="ghost"

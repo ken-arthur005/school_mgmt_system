@@ -11,6 +11,7 @@ export const ENROLMENT_TEST_DATABASE = 'school_mgmt_test_api_enrolment';
 export const IMPORT_TEST_DATABASE = 'school_mgmt_test_api_import';
 /** Seeded with nobody enrolled, to import a whole school into. */
 export const EMPTY_TEST_DATABASE = 'school_mgmt_test_api_empty';
+export const CLASS_LIST_TEST_DATABASE = 'school_mgmt_test_api_class_lists';
 export const MATRIX_TEST_DATABASE = 'school_mgmt_test_api_matrix';
 
 /** A fixed "now" inside the seed's current academic year (2026/2027), first term. */

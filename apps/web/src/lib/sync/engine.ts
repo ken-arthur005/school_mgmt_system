@@ -1,5 +1,6 @@
 import {
   SYNC_PAGE_SIZE,
+  SYNC_TABLES,
   syncIdsResponseSchema,
   type SyncOperation,
   type SyncPullRequest,
@@ -12,8 +13,8 @@ import {
 } from '@school-mgmt/shared';
 import { useSyncExternalStore } from 'react';
 import { api, ApiError, OfflineError } from '@/lib/api';
-import { applyPull, keepOnly, localFingerprint, putRows } from './apply';
-import { type LocalDb, localDb, readMeta, writeMeta } from './db';
+import { applyPull, keepAcceptedCheck, keepOnly, localFingerprint, putRows } from './apply';
+import { type LocalDb, localDb, type OutboxEntry, readMeta, writeMeta } from './db';
 import { afterRefusal, backoffMs, readyToSend } from './retry-policy';
 
 /** The four calls sync makes. Tests pass their own. */
@@ -44,10 +45,17 @@ async function fetchRows(db: LocalDb, client: SyncClient, table: SyncTable, ids:
   }
 }
 
+/** Who a refused change was for, by name. */
+async function nameFor(db: LocalDb, entry: OutboxEntry): Promise<string> {
+  if (entry.kind === 'class_list_check') return (await db.classes.get(entry.rowId))?.name ?? '';
+  const guardian = await db.guardians.get(entry.rowId);
+  return guardian === undefined ? '' : `${guardian.first_name} ${guardian.surname}`;
+}
+
 /**
  * Sends waiting changes. Accepted ones leave the outbox. Refused ones wait and are tried again;
- * after the third refusal the change is undone on the phone (the server's row is fetched back)
- * and listed under "didn't save" with the server's reason.
+ * after the third refusal (or the first, if trying again can't help) the change is undone on the
+ * phone (the server's row is fetched back) and listed under "didn't save" with the server's reason.
  * `onDelivered` hears how many changes that had been waiting for a connection were accepted.
  */
 async function upload(
@@ -76,27 +84,36 @@ async function upload(
     const entry = ready.find((candidate) => candidate.id === result.id);
     if (entry === undefined) continue;
     if (result.status === 'ok') {
-      await db.outbox.delete(entry.id);
+      await db.transaction('rw', db.outbox, db.class_list_checks, db.meta, async () => {
+        await db.outbox.delete(entry.id);
+        if (entry.kind === 'class_list_check') await keepAcceptedCheck(db, entry);
+      });
       if (entry.waited === true) delivered += 1;
       continue;
     }
-    const { entry: next, giveUp } = afterRefusal(entry, now());
+    // Replaced by a newer one while it was being sent: what the server said no longer matters.
+    if ((await db.outbox.get(entry.id)) === undefined) continue;
+    const { entry: next, giveUp } = afterRefusal(entry, now(), result.code);
     if (!giveUp) {
       await db.outbox.put(next);
       continue;
     }
-    const guardian = await db.guardians.get(entry.rowId);
+    const who = await nameFor(db, entry);
     await db.transaction('rw', db.outbox, db.problems, async () => {
       await db.outbox.delete(entry.id);
       await db.problems.put({
         id: entry.id,
-        who: guardian === undefined ? '' : `${guardian.first_name} ${guardian.surname}`,
-        fields: Object.keys(entry.changes),
+        kind: entry.kind,
+        who,
+        fields: entry.kind === 'guardian_edit' ? Object.keys(entry.changes) : [],
+        ...(entry.kind === 'class_list_check' && entry.changes.result === 'problem'
+          ? { note: entry.changes.note }
+          : {}),
         message: result.message,
         at: now(),
       });
     });
-    undone.push(entry.rowId);
+    if (entry.kind === 'guardian_edit') undone.push(entry.rowId);
   }
   if (delivered > 0) onDelivered(delivered);
   // Undo: put back what the server has (other unsent changes are re-applied on top).
@@ -107,7 +124,7 @@ async function upload(
 async function pull(db: LocalDb, client: SyncClient, onPage: () => void): Promise<void> {
   for (let page = 0; page < 1000; page += 1) {
     const cursors = (await readMeta(db, 'cursors')) ?? {};
-    const response = await client.pull({ cursors });
+    const response = await client.pull({ cursors, tables: [...SYNC_TABLES] });
     await applyPull(db, response);
     onPage();
     if (response.fingerprints === null) continue;

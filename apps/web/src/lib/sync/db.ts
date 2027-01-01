@@ -1,4 +1,5 @@
 import type {
+  ClassListCheck,
   GuardianEdit,
   Me,
   SyncAccess,
@@ -9,18 +10,9 @@ import type {
 } from '@school-mgmt/shared';
 import Dexie, { type EntityTable, type Table } from 'dexie';
 
-/**
- * A change made on this device and not yet accepted by the server. It is applied to the local
- * copy at once (and again after every pull, so fresh server data never hides it) and sent by the
- * sync engine.
- */
-export interface OutboxEntry {
+interface Waiting {
   /** Made on the device; the server uses it to recognise a change sent twice. */
   id: string;
-  kind: 'guardian_edit';
-  rowId: string;
-  /** What the server is sent (the API's field names, phones in +233 form). */
-  changes: GuardianEdit;
   createdAt: number;
   /** How many times the server has said no, and when it last did. */
   refusals: number;
@@ -29,13 +21,42 @@ export interface OutboxEntry {
   waited?: boolean;
 }
 
+/**
+ * Applied to the local copy at once, and again after every pull, so fresh server data never
+ * hides it.
+ */
+export interface GuardianEditEntry extends Waiting {
+  kind: 'guardian_edit';
+  rowId: string;
+  /** What the server is sent (the API's field names, phones in +233 form). */
+  changes: GuardianEdit;
+}
+
+/**
+ * A class teacher's word on their list. Screens read it from here until the server accepts it
+ * (`classListState` in views.ts); only then does it join the other checks.
+ */
+export interface ClassListCheckEntry extends Waiting {
+  kind: 'class_list_check';
+  /** The class. */
+  rowId: string;
+  changes: ClassListCheck;
+}
+
+/** A change made on this device and not yet accepted by the server. Sent by the sync engine. */
+export type OutboxEntry = GuardianEditEntry | ClassListCheckEntry;
+
 /** A change the server kept refusing, undone on the phone. Shown until the user dismisses it. */
 export interface SyncProblem {
   id: string;
-  /** Who the change was for, e.g. the guardian's name. */
+  /** Missing on problems saved before there was more than one kind: a guardian edit. */
+  kind?: OutboxEntry['kind'];
+  /** Who the change was for: the guardian's name, or the class. */
   who: string;
   /** The fields that were changed, by their labels' keys. */
   fields: string[];
+  /** What they had written, so it isn't lost. */
+  note?: string;
   message: string;
   at: number;
 }
@@ -64,7 +85,7 @@ type SyncedTables = { [T in SyncTable]: EntityTable<SyncRows[T], 'id'> };
 
 export type LocalDb = Dexie &
   SyncedTables & {
-    outbox: EntityTable<OutboxEntry, 'id'>;
+    outbox: Table<OutboxEntry, string>;
     problems: EntityTable<SyncProblem, 'id'>;
     meta: EntityTable<MetaRow, 'key'>;
   };
@@ -86,6 +107,8 @@ export function createLocalDb(name = 'bha-staff'): LocalDb {
     problems: 'id',
     meta: 'key',
   });
+  // `at`: the list of changes that didn't save is shown newest first.
+  db.version(2).stores({ class_list_checks: 'id, class_id', problems: 'id, at' });
   return db;
 }
 

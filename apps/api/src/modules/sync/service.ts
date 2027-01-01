@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
 import {
   can,
+  classListCheckSchema,
+  FIRST_SYNC_TABLES,
   guardianEditSchema,
-  idFingerprintText,
   SYNC_START,
   type SyncIdsResponse,
   type SyncOperation,
@@ -14,9 +14,12 @@ import {
   type SyncTable,
   type SyncUploadResponse,
 } from '@school-mgmt/shared';
+import type { ZodError } from 'zod';
 import { type AuthUser, type StudentReach, studentReach } from '../../access';
 import { ApiError } from '../../plugins/errors';
 import type { Services } from '../../services';
+import { idFingerprint } from './fingerprint';
+import { saveClassListCheck } from '../class-lists/service';
 import { applyGuardianEdit } from '../guardians/service';
 import * as repo from './repo';
 
@@ -27,6 +30,7 @@ export function scopeOf(user: AuthUser): repo.SyncScope {
     students: studentReach(user, 'students.read'),
     guardians: studentReach(user, 'guardians.read'),
     medicalNotes: studentReach(user, 'medical_notes.read'),
+    classLists: studentReach(user, 'classes.manage') ?? studentReach(user, 'class_lists.confirm'),
     allFamilies: studentReach(user, 'families.read')?.kind === 'all',
   };
 }
@@ -37,9 +41,6 @@ const toSyncReach = (reach: StudentReach | null): SyncReach | null =>
     : reach.kind === 'all'
       ? { kind: 'all' }
       : { kind: 'limited', classIds: reach.classIds, boarders: reach.boarders };
-
-const fingerprint = (ids: readonly string[]): string =>
-  createHash('sha256').update(idFingerprintText(ids)).digest('hex');
 
 /**
  * Rows written since the device's cursors, for every table this person may hold. All tables are
@@ -53,10 +54,11 @@ export async function pull(
   body: SyncPullRequest,
 ): Promise<SyncPullResponse> {
   const scope = scopeOf(user);
+  const known: readonly string[] = body.tables ?? FIRST_SYNC_TABLES;
   return services.db.transaction(
     async (tx) => {
       const safe = await repo.safeTxid(tx);
-      const visible = repo.visibleTables(scope);
+      const visible = repo.visibleTables(scope).filter(({ table }) => known.includes(table));
       const tables: SyncPullResponse['tables'] = {};
       for (const { table, where } of visible) {
         tables[table] = await repo.changedRows(tx, {
@@ -71,7 +73,7 @@ export async function pull(
       if (!Object.values(tables).some((page) => page.more)) {
         fingerprints = {};
         for (const { table, where } of visible) {
-          fingerprints[table] = fingerprint(await repo.idsInScope(tx, { table, where }));
+          fingerprints[table] = idFingerprint(await repo.idsInScope(tx, { table, where }));
         }
       }
 
@@ -121,22 +123,39 @@ const refused = (id: string, code: string, message: string): SyncOperationResult
   message,
 });
 
+const invalid = (id: string, error: ZodError): SyncOperationResult =>
+  refused(id, 'validation_error', error.issues[0]?.message ?? 'Some of the details are not valid.');
+
 async function apply(
   services: Services,
   user: AuthUser,
   op: SyncOperation,
 ): Promise<SyncOperationResult> {
-  // Guardian edits are the only change that can be made offline so far. More kinds of change
-  // become a `switch` on `op.kind`, each with its own permission check and service call.
-  if (!can(user.roles, 'guardians.edit') && !can(user.roles, 'guardians.edit_contact')) {
-    return refused(op.id, 'forbidden', 'You do not have permission to change parent details.');
+  // Each kind of change has its own permission check and service call (the allow-list).
+  switch (op.kind) {
+    case 'guardian_edit': {
+      if (!can(user.roles, 'guardians.edit') && !can(user.roles, 'guardians.edit_contact')) {
+        return refused(op.id, 'forbidden', 'You do not have permission to change parent details.');
+      }
+      const parsed = guardianEditSchema.safeParse(op.changes);
+      if (!parsed.success) return invalid(op.id, parsed.error);
+      await applyGuardianEdit(services, user, op.rowId, parsed.data);
+      break;
+    }
+    case 'class_list_check': {
+      if (!can(user.roles, 'class_lists.confirm')) {
+        return refused(op.id, 'forbidden', 'Only class teachers can check a class list.');
+      }
+      const parsed = classListCheckSchema.safeParse(op.changes);
+      if (!parsed.success) return invalid(op.id, parsed.error);
+      await saveClassListCheck(services, user, {
+        id: op.id,
+        classId: op.rowId,
+        check: parsed.data,
+      });
+      break;
+    }
   }
-  const parsed = guardianEditSchema.safeParse(op.changes);
-  if (!parsed.success) {
-    const message = parsed.error.issues[0]?.message ?? 'Some of the details are not valid.';
-    return refused(op.id, 'validation_error', message);
-  }
-  await applyGuardianEdit(services, user, op.rowId, parsed.data);
   return { id: op.id, status: 'ok' };
 }
 

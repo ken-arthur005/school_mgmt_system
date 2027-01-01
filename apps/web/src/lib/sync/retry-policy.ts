@@ -1,3 +1,4 @@
+import { CLASS_LIST_CHANGED } from '@school-mgmt/shared';
 import type { OutboxEntry } from './db';
 
 /*
@@ -17,13 +18,20 @@ export function readyToSend(entry: OutboxEntry, now: number): boolean {
   return entry.lastRefusedAt === null || now - entry.lastRefusedAt >= REFUSAL_GAP_MS;
 }
 
+/** Refusals that waiting can't cure: the person has to look again. */
+const FINAL_CODES: ReadonlySet<string> = new Set([CLASS_LIST_CHANGED]);
+
 /** Records one more refusal, and whether it is time to give up and undo the change. */
 export function afterRefusal(
   entry: OutboxEntry,
   now: number,
+  code: string,
 ): { entry: OutboxEntry; giveUp: boolean } {
   const refusals = entry.refusals + 1;
-  return { entry: { ...entry, refusals, lastRefusedAt: now }, giveUp: refusals >= MAX_REFUSALS };
+  return {
+    entry: { ...entry, refusals, lastRefusedAt: now },
+    giveUp: refusals >= MAX_REFUSALS || FINAL_CODES.has(code),
+  };
 }
 
 const FIRST_WAIT_MS = 5_000;

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import type { OutboxEntry } from './db';
+import type { GuardianEditEntry, OutboxEntry } from './db';
 import { afterRefusal, backoffMs, MAX_REFUSALS, readyToSend, REFUSAL_GAP_MS } from './retry-policy';
 
-const entry = (overrides: Partial<OutboxEntry> = {}): OutboxEntry => ({
+const entry = (overrides: Partial<GuardianEditEntry> = {}): OutboxEntry => ({
   id: '0190d0d0-0000-7000-8000-000000000001',
   kind: 'guardian_edit',
   rowId: '0190d0d0-0000-7000-8000-000000000002',
@@ -31,12 +31,16 @@ describe('afterRefusal', () => {
     let current = entry();
     const times = [0, REFUSAL_GAP_MS, 2 * REFUSAL_GAP_MS];
     const decisions = times.map((now) => {
-      const result = afterRefusal(current, now);
+      const result = afterRefusal(current, now, 'forbidden');
       current = result.entry;
       return result.giveUp;
     });
     expect(decisions).toEqual([false, false, true]);
     expect(current).toMatchObject({ refusals: MAX_REFUSALS, lastRefusedAt: 2 * REFUSAL_GAP_MS });
+  });
+
+  test('gives up at once when the class list changed: only a new look helps', () => {
+    expect(afterRefusal(entry(), 0, 'class_list_changed').giveUp).toBe(true);
   });
 });
 

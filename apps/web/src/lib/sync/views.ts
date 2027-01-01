@@ -1,5 +1,6 @@
 import {
   type ClassListResponse,
+  type ClassListResult,
   type FamilyChild,
   type FamilyDetail,
   type FamilyListResponse,
@@ -16,6 +17,7 @@ import {
   type SyncAccess,
   type SyncRows,
 } from '@school-mgmt/shared';
+import { idFingerprint } from './apply';
 import { type LocalDb, readMeta } from './db';
 
 /*
@@ -175,7 +177,7 @@ export async function classStudents(
   photos: PhotoBook,
 ): Promise<StudentListResponse> {
   const enrolments = (await db.enrolments.where('class_id').equals(classId).toArray()).filter(
-    (row) => row.archived_at === null,
+    (row) => row.status === 'active' && row.archived_at === null,
   );
   const students = (
     await db.students.bulkGet([...new Set(enrolments.map((row) => row.student_id))])
@@ -507,7 +509,7 @@ export async function familyDetail(
 }
 
 /**
- * This year's classes with how many current students the person can see in each. School-wide
+ * This year's classes with the current students the person can see in each. School-wide
  * readers see every class; others their own classes and classes with a student they can see.
  */
 async function visibleClasses(db: LocalDb) {
@@ -520,7 +522,7 @@ async function visibleClasses(db: LocalDb) {
   );
   const levels = new Map((await db.levels.toArray()).map((level) => [level.id, level.sort_order]));
   const students = new Map((await db.students.toArray()).map((row) => [row.id, row]));
-  const counts = new Map<string, Set<string>>();
+  const members = new Map<string, Set<string>>();
   for (const enrolment of await db.enrolments.toArray()) {
     const student = students.get(enrolment.student_id);
     if (
@@ -532,12 +534,15 @@ async function visibleClasses(db: LocalDb) {
     ) {
       continue;
     }
-    const seen = counts.get(enrolment.class_id) ?? new Set<string>();
+    const seen = members.get(enrolment.class_id) ?? new Set<string>();
     seen.add(student.id);
-    counts.set(enrolment.class_id, seen);
+    members.set(enrolment.class_id, seen);
   }
   return classes
-    .map((row) => ({ row, studentCount: counts.get(row.id)?.size ?? 0 }))
+    .map((row) => {
+      const studentIds = [...(members.get(row.id) ?? [])];
+      return { row, studentIds, studentCount: studentIds.length };
+    })
     .filter(
       ({ row, studentCount }) =>
         reach.kind === 'all' || studentCount > 0 || reach.classIds.includes(row.id),
@@ -575,4 +580,87 @@ export async function homeSummary(db: LocalDb, me: Me): Promise<HomeSummary> {
       .filter(({ row }) => isMine(me, row.id))
       .map(({ row, studentCount }) => ({ id: row.id, name: row.name, studentCount })),
   };
+}
+
+/**
+ * Where a class list stands:
+ * - `waiting`: nobody has checked it
+ * - `changed`: somebody did, but different students are in the class now
+ * - `confirmed` / `problem`: the class teacher's word on the list as it is
+ */
+export interface ClassListState {
+  status: 'waiting' | 'changed' | ClassListResult;
+  /** What the teacher said was wrong, the last time they checked. */
+  note: string | null;
+  /** Who checked it and when; null while it hasn't been checked. */
+  by: string | null;
+  at: string | null;
+}
+
+export interface ClassListProgress {
+  id: string;
+  name: string;
+  studentCount: number;
+  formTeacherName: string | null;
+  /** The students in the class now, for the teacher's own word on them. */
+  studentIds: string[];
+  state: ClassListState;
+}
+
+type LastWord = Omit<ClassListState, 'status'> & { result: ClassListResult; seen: string };
+
+/** The latest word on each class. One still waiting on this device beats any already sent. */
+async function lastWords(db: LocalDb): Promise<Map<string, LastWord>> {
+  const words = new Map<string, LastWord>();
+  const sent = (await db.class_list_checks.toArray())
+    .filter((row) => row.archived_at === null)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  for (const row of sent) {
+    words.set(row.class_id, {
+      result: row.result,
+      note: row.note,
+      seen: row.students_fingerprint,
+      by: row.checked_by,
+      at: row.created_at,
+    });
+  }
+  const me = await readMeta(db, 'me');
+  for (const entry of await db.outbox.orderBy('createdAt').toArray()) {
+    if (entry.kind !== 'class_list_check') continue;
+    words.set(entry.rowId, {
+      result: entry.changes.result,
+      note: entry.changes.result === 'problem' ? entry.changes.note : null,
+      seen: entry.changes.studentsFingerprint,
+      by: me?.displayName ?? null,
+      at: new Date(entry.createdAt).toISOString(),
+    });
+  }
+  return words;
+}
+
+async function stateOf(
+  word: LastWord | undefined,
+  studentIds: readonly string[],
+): Promise<ClassListState> {
+  if (word === undefined) return { status: 'waiting', note: null, by: null, at: null };
+  const { result, seen, ...rest } = word;
+  return { ...rest, status: (await idFingerprint(studentIds)) === seen ? result : 'changed' };
+}
+
+/** Every class this person may see, and where its list stands. */
+export async function classListProgress(db: LocalDb): Promise<ClassListProgress[]> {
+  const classes = await visibleClasses(db);
+  const words = await lastWords(db);
+  // Nothing is read after this: working out fingerprints leaves Dexie, which would then stop
+  // noticing changes for the screen.
+  return Promise.all(
+    classes.map(async ({ row, studentIds, studentCount }) => ({
+      id: row.id,
+      name: row.name,
+      studentCount,
+      formTeacherName: row.form_teacher_name,
+      studentIds,
+      state: await stateOf(words.get(row.id), studentIds),
+    })),
+  );
 }

@@ -7,7 +7,7 @@ import { guardianInReach } from '../guardians/repo';
 import { studentInReach } from '../students/repo';
 
 const { academicYears, classes, families, guardians, levels, studentGuardians } = schema;
-const { studentMedicalNotes, students, enrolments } = schema;
+const { classListChecks, studentMedicalNotes, students, enrolments } = schema;
 
 /**
  * What one person may hold on their device: the same reaches the API uses for each kind of
@@ -18,6 +18,8 @@ export interface SyncScope {
   students: StudentReach | null;
   guardians: StudentReach | null;
   medicalNotes: StudentReach | null;
+  /** Classes whose list checks they see: their own, or every class for those who manage classes. */
+  classLists: StudentReach | null;
   /** The Families page (families.read) lists every family, not only reached students'. */
   allFamilies: boolean;
 }
@@ -255,6 +257,35 @@ const SPECS: Record<SyncTable, TableSpec> = {
             eq(studentMedicalNotes.schoolId, scope.schoolId),
             isNull(studentMedicalNotes.archivedAt),
             studentInReach(scope.medicalNotes, studentMedicalNotes.studentId),
+          ) ?? null),
+  },
+  class_list_checks: {
+    table: classListChecks,
+    id: classListChecks.id,
+    syncTxid: classListChecks.syncTxid,
+    columns: {
+      id: classListChecks.id,
+      class_id: classListChecks.classId,
+      result: classListChecks.result,
+      note: classListChecks.note,
+      students_fingerprint: classListChecks.studentsFingerprint,
+      checked_by: sql<
+        string | null
+      >`(select u.display_name from users u where u.id = "class_list_checks"."created_by")`.as(
+        'checked_by',
+      ),
+      created_at: classListChecks.createdAt,
+      archived_at: classListChecks.archivedAt,
+    },
+    where: ({ classLists, schoolId }) =>
+      classLists === null
+        ? null
+        : (and(
+            eq(classListChecks.schoolId, schoolId),
+            // An empty list matches nothing: a class teacher without a class holds none.
+            classLists.kind === 'all'
+              ? undefined
+              : inArray(classListChecks.classId, classLists.classIds),
           ) ?? null),
   },
 };

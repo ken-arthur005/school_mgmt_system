@@ -23,6 +23,7 @@ export const setupCopy = {
     subjects: { title: 'Subjects', hint: 'Everything the school teaches' },
     classes: { title: 'Classes', hint: 'Classes in each level and what they take' },
     teachers: { title: 'Teachers', hint: 'Class teachers and who teaches what' },
+    checks: { title: 'Class list checks', hint: 'Which teachers have checked their lists' },
     imports: { title: 'Import students', hint: 'Add many at once from Excel' },
   },
   years: {

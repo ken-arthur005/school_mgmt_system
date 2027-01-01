@@ -1,4 +1,5 @@
 import {
+  type ClassListCheck,
   type GuardianEdit,
   idFingerprintText,
   SYNC_TABLES,
@@ -10,7 +11,14 @@ import {
   type SyncTable,
   uuidv7,
 } from '@school-mgmt/shared';
-import { type LocalDb, type OutboxEntry, readMeta, syncedTable, writeMeta } from './db';
+import {
+  type ClassListCheckEntry,
+  type LocalDb,
+  type OutboxEntry,
+  readMeta,
+  syncedTable,
+  writeMeta,
+} from './db';
 
 /** The guardian columns each editable field is stored in on the device. */
 const GUARDIAN_COLUMNS = {
@@ -36,6 +44,8 @@ function parseRows(table: SyncTable, rows: readonly unknown[]): SyncRow[] {
 
 /** Puts one unsent change on the local copy. Call inside a transaction that covers its tables. */
 async function applyEntry(db: LocalDb, entry: OutboxEntry): Promise<void> {
+  // A class list check changes no row: screens read it from the outbox.
+  if (entry.kind !== 'guardian_edit') return;
   const guardian = await db.guardians.get(entry.rowId);
   if (guardian === undefined) return;
   const update: Partial<SyncRows['guardians']> = {};
@@ -129,13 +139,26 @@ export async function putRows(
   });
 }
 
-/** A fingerprint of the ids held in a table, computed like the server's. */
-export async function localFingerprint(db: LocalDb, table: SyncTable): Promise<string> {
-  const ids = await syncedTable(db, table).toCollection().primaryKeys();
+/** A fingerprint of a set of ids, computed like the server's. */
+export async function idFingerprint(ids: readonly string[]): Promise<string> {
   const bytes = new TextEncoder().encode(idFingerprintText(ids));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
+
+/** A fingerprint of the ids held in a table. */
+export async function localFingerprint(db: LocalDb, table: SyncTable): Promise<string> {
+  return idFingerprint(await syncedTable(db, table).toCollection().primaryKeys());
+}
+
+const waitingNow = (now: number) => ({
+  id: uuidv7(now),
+  createdAt: now,
+  refusals: 0,
+  lastRefusedAt: null,
+  // The internet may return before sync first tries to send it. Sync also sets this on failure.
+  waited: !navigator.onLine,
+});
 
 /**
  * Saves a guardian edit on this device: the change shows at once and waits in the outbox until
@@ -148,19 +171,59 @@ export async function queueGuardianEdit(
   now: number = Date.now(),
 ): Promise<OutboxEntry> {
   const entry: OutboxEntry = {
-    id: uuidv7(now),
+    ...waitingNow(now),
     kind: 'guardian_edit',
     rowId: guardianId,
     changes,
-    createdAt: now,
-    refusals: 0,
-    lastRefusedAt: null,
-    // The internet may return before sync first tries to send it. Sync also sets this on failure.
-    waited: !navigator.onLine,
   };
   await db.transaction('rw', ALL_STORES(db), async () => {
     await db.outbox.add(entry);
     await applyEntry(db, entry);
   });
   return entry;
+}
+
+/**
+ * Saves a class teacher's word on their list on this device until the server accepts it. It takes
+ * the place of an unsent one for the same class: only the last word counts.
+ */
+export async function queueClassListCheck(
+  db: LocalDb,
+  classId: string,
+  check: ClassListCheck,
+  now: number = Date.now(),
+): Promise<void> {
+  await db.transaction('rw', db.outbox, async () => {
+    await db.outbox
+      .filter((entry) => entry.kind === 'class_list_check' && entry.rowId === classId)
+      .delete();
+    await db.outbox.add({
+      ...waitingNow(now),
+      kind: 'class_list_check',
+      rowId: classId,
+      changes: check,
+    });
+  });
+}
+
+/**
+ * The server accepted a check: keep it here, so the class doesn't look unchecked until the
+ * server's own row arrives with the next pull.
+ */
+export async function keepAcceptedCheck(db: LocalDb, entry: ClassListCheckEntry): Promise<void> {
+  const { changes } = entry;
+  const others = await db.class_list_checks.where('class_id').equals(entry.rowId).toArray();
+  // This phone's clock may be behind the server's, but this check is still the latest.
+  const latest = Math.max(entry.createdAt, ...others.map((row) => Date.parse(row.created_at) + 1));
+  const me = await readMeta(db, 'me');
+  await db.class_list_checks.put({
+    id: entry.id,
+    class_id: entry.rowId,
+    result: changes.result,
+    note: changes.result === 'problem' ? changes.note : null,
+    students_fingerprint: changes.studentsFingerprint,
+    checked_by: me?.displayName ?? null,
+    created_at: new Date(latest).toISOString(),
+    archived_at: null,
+  });
 }

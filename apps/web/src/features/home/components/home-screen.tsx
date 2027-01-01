@@ -15,6 +15,8 @@ import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { EmptyState, Loaded, Skeleton } from '@/components/states';
 import { TaskLink, taskTile } from '@/components/task-link';
+import { classCopy } from '@/features/classes/copy';
+import { useListsToCheck } from '@/features/classes/hooks';
 import { useHomeSummary, useMe } from '@/features/me/hooks';
 import { cn } from '@/lib/utils';
 import { homeCopy as copy } from '../copy';
@@ -38,9 +40,10 @@ const schoolHour = () =>
 function ClassAnchor({
   name,
   count,
+  toCheck,
   className,
   ...props
-}: Omit<ComponentProps<'a'>, 'children'> & { name: string; count: number }) {
+}: Omit<ComponentProps<'a'>, 'children'> & { name: string; count: number; toCheck: boolean }) {
   return (
     <a className={cn(taskTile, 'feature-surface min-h-36 sm:col-span-2', className)} {...props}>
       <span className="flex-1">
@@ -49,6 +52,7 @@ function ClassAnchor({
         <span className="mt-2 inline-block rounded-full bg-gold px-3 py-0.5 font-bold text-gold-foreground">
           {count} students
         </span>
+        {toCheck && <span className="mt-2 block font-semibold">{classCopy.check.toCheck}</span>}
       </span>
       <ArrowRight
         className="size-7 shrink-0 transition-transform duration-200 group-hover:translate-x-1"
@@ -79,7 +83,16 @@ function Counts({ summary }: { summary: HomeSummary }) {
   );
 }
 
-export function HomeTasks({ me, summary }: { me: Me; summary: HomeSummary }) {
+export function HomeTasks({
+  me,
+  summary,
+  toCheck = [],
+}: {
+  me: Me;
+  summary: HomeSummary;
+  /** Their own classes whose list needs checking. */
+  toCheck?: readonly string[];
+}) {
   if (!can(me.roles, 'students.read')) {
     return (
       <Panel>
@@ -98,6 +111,7 @@ export function HomeTasks({ me, summary }: { me: Me; summary: HomeSummary }) {
           params={{ classId: mine.id }}
           name={mine.name}
           count={mine.studentCount}
+          toCheck={toCheck.includes(mine.id)}
         />
       ))}
       <TaskLink to="/search" icon={Search} title={copy.findStudent} hint={copy.findStudentHint} />
@@ -134,6 +148,7 @@ export function HomeTasks({ me, summary }: { me: Me; summary: HomeSummary }) {
 export function HomeScreen() {
   const me = useMe();
   const summary = useHomeSummary();
+  const toCheck = useListsToCheck();
   const firstName = me.data?.displayName.split(' ')[0] ?? '';
   return (
     <>
@@ -146,7 +161,7 @@ export function HomeScreen() {
         {(counts) =>
           me.data !== undefined && (
             <div className="flex flex-col gap-3">
-              <HomeTasks me={me.data} summary={counts} />
+              <HomeTasks me={me.data} summary={counts} toCheck={toCheck} />
               <Counts summary={counts} />
             </div>
           )

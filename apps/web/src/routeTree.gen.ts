@@ -18,6 +18,7 @@ import { Route as AppProfileRouteImport } from './routes/_app/profile'
 import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppClassesIndexRouteImport } from './routes/_app/classes.index'
 import { Route as AppClassesClassIdRouteImport } from './routes/_app/classes.$classId'
+import { Route as AppClassesChecksRouteImport } from './routes/_app/classes.checks'
 import { Route as AppFamiliesIndexRouteImport } from './routes/_app/families.index'
 import { Route as AppFamiliesFamilyIdRouteImport } from './routes/_app/families.$familyId'
 import { Route as AppGuardiansGuardianIdRouteImport } from './routes/_app/guardians.$guardianId'
@@ -76,6 +77,11 @@ const AppClassesIndexRoute = AppClassesIndexRouteImport.update({
 const AppClassesClassIdRoute = AppClassesClassIdRouteImport.update({
   id: '/classes/$classId',
   path: '/classes/$classId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppClassesChecksRoute = AppClassesChecksRouteImport.update({
+  id: '/classes/checks',
+  path: '/classes/checks',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFamiliesIndexRoute = AppFamiliesIndexRouteImport.update({
@@ -162,6 +168,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AppProfileRoute
   '/search': typeof AppSearchRoute
   '/classes/$classId': typeof AppClassesClassIdRoute
+  '/classes/checks': typeof AppClassesChecksRoute
   '/families/$familyId': typeof AppFamiliesFamilyIdRoute
   '/guardians/$guardianId': typeof AppGuardiansGuardianIdRoute
   '/setup/classes': typeof AppSetupClassesRoute
@@ -187,6 +194,7 @@ export interface FileRoutesByTo {
   '/search': typeof AppSearchRoute
   '/': typeof AppIndexRoute
   '/classes/$classId': typeof AppClassesClassIdRoute
+  '/classes/checks': typeof AppClassesChecksRoute
   '/families/$familyId': typeof AppFamiliesFamilyIdRoute
   '/guardians/$guardianId': typeof AppGuardiansGuardianIdRoute
   '/setup/classes': typeof AppSetupClassesRoute
@@ -214,6 +222,7 @@ export interface FileRoutesById {
   '/_app/search': typeof AppSearchRoute
   '/_app/': typeof AppIndexRoute
   '/_app/classes/$classId': typeof AppClassesClassIdRoute
+  '/_app/classes/checks': typeof AppClassesChecksRoute
   '/_app/families/$familyId': typeof AppFamiliesFamilyIdRoute
   '/_app/guardians/$guardianId': typeof AppGuardiansGuardianIdRoute
   '/_app/setup/classes': typeof AppSetupClassesRoute
@@ -241,6 +250,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/search'
     | '/classes/$classId'
+    | '/classes/checks'
     | '/families/$familyId'
     | '/guardians/$guardianId'
     | '/setup/classes'
@@ -266,6 +276,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/'
     | '/classes/$classId'
+    | '/classes/checks'
     | '/families/$familyId'
     | '/guardians/$guardianId'
     | '/setup/classes'
@@ -292,6 +303,7 @@ export interface FileRouteTypes {
     | '/_app/search'
     | '/_app/'
     | '/_app/classes/$classId'
+    | '/_app/classes/checks'
     | '/_app/families/$familyId'
     | '/_app/guardians/$guardianId'
     | '/_app/setup/classes'
@@ -378,6 +390,13 @@ declare module '@tanstack/react-router' {
       path: '/classes/$classId'
       fullPath: '/classes/$classId'
       preLoaderRoute: typeof AppClassesClassIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/classes/checks': {
+      id: '/_app/classes/checks'
+      path: '/classes/checks'
+      fullPath: '/classes/checks'
+      preLoaderRoute: typeof AppClassesChecksRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/families/': {
@@ -495,6 +514,7 @@ interface AppRouteChildren {
   AppSearchRoute: typeof AppSearchRoute
   AppIndexRoute: typeof AppIndexRoute
   AppClassesClassIdRoute: typeof AppClassesClassIdRoute
+  AppClassesChecksRoute: typeof AppClassesChecksRoute
   AppFamiliesFamilyIdRoute: typeof AppFamiliesFamilyIdRoute
   AppGuardiansGuardianIdRoute: typeof AppGuardiansGuardianIdRoute
   AppSetupClassesRoute: typeof AppSetupClassesRoute
@@ -520,6 +540,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSearchRoute: AppSearchRoute,
   AppIndexRoute: AppIndexRoute,
   AppClassesClassIdRoute: AppClassesClassIdRoute,
+  AppClassesChecksRoute: AppClassesChecksRoute,
   AppFamiliesFamilyIdRoute: AppFamiliesFamilyIdRoute,
   AppGuardiansGuardianIdRoute: AppGuardiansGuardianIdRoute,
   AppSetupClassesRoute: AppSetupClassesRoute,

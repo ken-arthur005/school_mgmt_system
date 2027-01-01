@@ -7,6 +7,7 @@ import { useClasses, useMe } from '@/features/me/hooks';
 import { StudentRows } from '@/features/students/components/student-rows';
 import { useClassStudents } from '@/features/students/hooks';
 import { classCopy as copy } from '../copy';
+import { ListCheck } from './list-check';
 
 export function ClassScreen({ classId }: { classId: string }) {
   const students = useClassStudents(classId);
@@ -42,6 +43,7 @@ export function ClassScreen({ classId }: { classId: string }) {
           </Button>
         }
       />
+      <ListCheck classId={classId} />
       <Panel>
         <Loaded query={students} skeleton={<ListSkeleton />}>
           {({ items }) =>

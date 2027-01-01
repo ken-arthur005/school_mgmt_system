@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { schema, withActor } from '@school-mgmt/db';
 import {
+  FIRST_SYNC_TABLES,
   idFingerprintText,
   SYNC_PAGE_SIZE,
+  SYNC_TABLES,
   type SyncCursor,
   type SyncPullResponse,
   type SyncTable,
@@ -77,7 +79,7 @@ async function pullOnce(token: string, device: Device): Promise<SyncPullResponse
     method: 'POST',
     url: '/sync/pull',
     headers: bearer(token),
-    payload: { cursors: device.cursors },
+    payload: { cursors: device.cursors, tables: SYNC_TABLES },
   });
   expect(res.statusCode).toBe(200);
   const body = res.json<SyncPullResponse>();
@@ -243,6 +245,18 @@ describe('each person gets exactly their records', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-encoding']).toBe('gzip');
+  });
+
+  test('an app that doesn’t say what it can store gets only the tables it always had', async () => {
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/sync/pull',
+      headers: bearer(tokens.head),
+      payload: { cursors: {} },
+    });
+    const body = res.json<SyncPullResponse>();
+    expect(new Set(body.visible)).toEqual(new Set(FIRST_SYNC_TABLES));
+    expect(Object.keys(body.tables)).not.toContain('class_list_checks');
   });
 
   test('the system admin holds the same tables as the head', async () => {

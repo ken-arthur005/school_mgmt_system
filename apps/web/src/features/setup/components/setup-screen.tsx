@@ -2,6 +2,7 @@ import {
   BookOpen,
   CalendarDays,
   FileSpreadsheet,
+  ListChecks,
   GraduationCap,
   Layers,
   School,
@@ -14,7 +15,7 @@ import { setupCopy as copy } from '../copy';
 export function SetupScreen() {
   const mayManage = useCan('setup.manage');
   const mayImport = useCan('students.import');
-  const { years, levels, subjects, classes, teachers, imports } = copy.tiles;
+  const { years, levels, subjects, classes, teachers, imports, checks } = copy.tiles;
   return (
     <>
       <PageHeader title={copy.title} help={copy.help} />
@@ -28,6 +29,7 @@ export function SetupScreen() {
         )}
         <TaskLink to="/setup/classes" icon={School} {...classes} />
         <TaskLink to="/setup/teachers" icon={GraduationCap} {...teachers} />
+        <TaskLink to="/classes/checks" icon={ListChecks} {...checks} />
         {mayImport && <TaskLink to="/imports" icon={FileSpreadsheet} {...imports} />}
       </div>
     </>

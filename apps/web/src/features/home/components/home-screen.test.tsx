@@ -30,8 +30,10 @@ const TEACHER: HomeSummary = {
   myClasses: [{ id: '0190a0a0-0000-7000-8000-000000000002', name: 'Basic 4A', studentCount: 35 }],
 };
 
-async function show(roles: StaffRole[], summary: HomeSummary) {
-  const root = createRootRoute({ component: () => <HomeTasks me={me(roles)} summary={summary} /> });
+async function show(roles: StaffRole[], summary: HomeSummary, toCheck: string[] = []) {
+  const root = createRootRoute({
+    component: () => <HomeTasks me={me(roles)} summary={summary} toCheck={toCheck} />,
+  });
   const router = createRouter({ routeTree: root, history: createMemoryHistory() });
   await router.load();
   render(<RouterProvider router={router} />);
@@ -45,6 +47,12 @@ describe('home tasks', () => {
     await show(['class_teacher'], TEACHER);
     expect(await screen.findByText('Basic 4A')).toBeInTheDocument();
     expect(buttons().slice(1)).toEqual(['Find a student', 'Find a parent', 'Classes']);
+    expect(screen.queryByText('Please check your class list')).not.toBeInTheDocument();
+  });
+
+  test('a class teacher is reminded to check their list', async () => {
+    await show(['class_teacher'], TEACHER, [TEACHER.myClasses[0]?.id ?? '']);
+    expect(await screen.findByText('Please check your class list')).toBeInTheDocument();
   });
 
   test.each<{ roles: StaffRole[]; expected: string[] }>([

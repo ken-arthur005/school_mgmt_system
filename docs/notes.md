@@ -115,7 +115,25 @@ How it works:
   - Limits: 5 MB, 5,000 rows, one unfinished import per school.
   - `pnpm import:sample` writes a messy made-up list and its corrected copy to the project folder
     (ignored by git). Rehearse after `pnpm db:reset --no-students`.
-- **API tests:** `setup.test.ts`, `staff.test.ts`, `enrolment.test.ts`, `imports.test.ts` (two) and `access-matrix.test.ts` each have their own database
+- **Class list checks** (`modules/class-lists`, `features/classes`, table `class_list_checks`):
+  - The class teacher says "This list is correct" or "Something is wrong" with a note, online or
+    offline. Every check is a new row; the latest one counts.
+  - Each check carries a fingerprint of the students the teacher saw. The server refuses it if the
+    class has changed (`class_list_changed`), and the phone gives up at once, not after three tries.
+  - Any student joining or leaving the class makes the list "Changed since it was checked". Fixing
+    a name or a date doesn't, so the teacher closes that problem with "It is correct now".
+  - Who holds them: the class's own teacher, and everyone with `classes.manage`. Not the bursar,
+    subject teachers or housemaster. The office follows progress at `/classes/checks`.
+  - Unsent checks stay in the outbox and screens read them from there (`lastWords` in `views.ts`).
+    Putting them straight in the synced table would let the next pull remove them, because the
+    server doesn't list their ids yet.
+- **Sync sends only tables the app knows:** the app lists its tables in `/sync/pull`. Without the
+  list (an app from before this change) it gets `FIRST_SYNC_TABLES`, so adding a synced table no
+  longer stops phones that haven't updated. Never add to `FIRST_SYNC_TABLES`.
+- **Dexie version 2:** adds `class_list_checks`, and an index on `problems.at`. Without that index,
+  opening "Some changes didn't save" crashed the app (since Sprint 4).
+- **API tests:** `setup.test.ts`, `staff.test.ts`, `enrolment.test.ts`, `class-lists.test.ts`,
+  `imports.test.ts` (two) and `access-matrix.test.ts` each have their own database
   (`startTestApp(database)`), because they change classes, teachers and logins the other files count on.
 
 ## Sprint 4: Offline spike
@@ -130,7 +148,8 @@ Decisions from the planning discussion:
   years, enrolments, medical notes, each limited by the role's reach. The bursar gets all students
   and guardians, read-only. Photos stay online-only (`POST /photos/links`); offline, faces show
   initials.
-- **Offline writes:** only guardian edits (contact details; names too for the office). Everything
+- **Offline writes:** only guardian edits (contact details; names too for the office), and class list
+  checks since Sprint 5. Everything
   else needs the internet: those buttons take `needsInternet` and say "(Needs internet)".
 - **All roles** sync, every 30 s while open, plus on opening, reconnecting and returning to the
   app.

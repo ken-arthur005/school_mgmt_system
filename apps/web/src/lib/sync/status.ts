@@ -14,6 +14,10 @@ export const syncCopy = {
   problemsTitle: 'Changes that didn’t save',
   problemsIntro:
     'The school server refused these changes, so they were undone on this device. The reason is under each one.',
+  someParent: 'A parent or guardian',
+  someClass: 'One of your classes',
+  classList: 'Class list',
+  youWrote: (note: string) => `You wrote: “${note}”`,
   dismiss: 'Dismiss',
   offlineHint: 'No internet. You can still look things up.',
   needsInternet: 'Needs internet',

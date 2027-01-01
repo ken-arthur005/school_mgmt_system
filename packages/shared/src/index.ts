@@ -4,6 +4,7 @@ export * from './ids';
 export * from './permissions';
 export * from './phone';
 export * from './search';
+export * from './schemas/class-lists';
 export * from './schemas/common';
 export * from './schemas/devices';
 export * from './schemas/families';

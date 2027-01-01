@@ -9,12 +9,12 @@ import {
   type SyncUploadResponse,
 } from '@school-mgmt/shared';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { queueGuardianEdit } from './apply';
+import { queueClassListCheck, queueGuardianEdit } from './apply';
 import { createLocalDb, type LocalDb, readMeta } from './db';
 import { type SyncClient, syncOnce } from './engine';
 import { REFUSAL_GAP_MS } from './retry-policy';
 import { studentArrived } from './arrived';
-import { PhotoBook, searchStudents, studentDetail } from './views';
+import { classListProgress, PhotoBook, searchStudents, studentDetail } from './views';
 
 // The device side of sync against a pretend server: what is stored, what survives a pull, and
 // how a refused change is undone.
@@ -27,6 +27,8 @@ const LINK = '0190e0e0-0000-7000-8000-000000000005';
 const ENROLMENT = '0190e0e0-0000-7000-8000-000000000006';
 const LEVEL = '0190e0e0-0000-7000-8000-000000000007';
 const NOTE = '0190e0e0-0000-7000-8000-000000000008';
+
+const SERVER_TIME = '2026-10-15T09:00:00.000Z';
 
 const fixtures = {
   academic_years: [
@@ -121,6 +123,7 @@ const fixtures = {
       archived_at: null,
     },
   ],
+  class_list_checks: [],
 } satisfies { [T in SyncTable]: SyncRows[T][] };
 
 const ALL_TABLES = Object.keys(fixtures) as SyncTable[];
@@ -136,6 +139,7 @@ function fakeServer(visible: SyncTable[] = ALL_TABLES) {
   let sent = false;
   let changed = new Set<SyncTable>();
   const refuse = new Set<string>();
+  let refusal = { code: 'forbidden', message: 'Not your class.' };
   const uploads: SyncOperation[][] = [];
   const client: SyncClient = {
     pull: () => {
@@ -171,7 +175,20 @@ function fakeServer(visible: SyncTable[] = ALL_TABLES) {
       uploads.push(ops);
       const results: SyncUploadResponse['results'] = ops.map((op) => {
         if (refuse.has(op.rowId)) {
-          return { id: op.id, status: 'refused', code: 'forbidden', message: 'Not your class.' };
+          return { id: op.id, status: 'refused', ...refusal };
+        }
+        if (op.kind === 'class_list_check') {
+          server.class_list_checks.push({
+            id: op.id,
+            class_id: op.rowId,
+            result: op.changes.result,
+            note: op.changes.note ?? null,
+            students_fingerprint: op.changes.studentsFingerprint,
+            checked_by: 'Kofi Darkwa',
+            created_at: SERVER_TIME,
+            archived_at: null,
+          });
+          changed.add('class_list_checks');
         }
         const guardian = server.guardians.find((row) => row.id === op.rowId);
         if (guardian !== undefined && typeof op.changes.occupation === 'string') {
@@ -192,6 +209,9 @@ function fakeServer(visible: SyncTable[] = ALL_TABLES) {
     },
     server,
     refuse,
+    refuseWith: (next: typeof refusal) => {
+      refusal = next;
+    },
     uploads,
   };
 }
@@ -347,6 +367,114 @@ describe('changes made on the device', () => {
         message: 'Not your class.',
       }),
     ]);
+  });
+});
+
+describe('checking a class list', () => {
+  const seen = hash([KWAME]);
+  const confirmed = { result: 'confirmed', studentsFingerprint: seen } as const;
+  const wrong = { result: 'problem', note: 'Ama is missing', studentsFingerprint: seen } as const;
+  const state = async () => (await classListProgress(db))[0]?.state;
+
+  test('not checked, then confirmed without internet, and still so after many syncs', async () => {
+    const fake = fakeServer();
+    await syncOnce(db, fake.client);
+    expect(await state()).toMatchObject({ status: 'waiting', at: null });
+
+    await queueClassListCheck(db, CLASS_4A, confirmed);
+    fake.client.upload.mockRejectedValueOnce(new Error('offline'));
+    await expect(syncOnce(db, fake.client)).rejects.toThrow('offline');
+    expect(await state()).toMatchObject({ status: 'confirmed' });
+
+    await syncOnce(db, fake.client);
+    await syncOnce(db, fake.client);
+    expect(await db.outbox.count()).toBe(0);
+    expect(await db.class_list_checks.toArray()).toEqual(fake.server.class_list_checks);
+    expect(await state()).toMatchObject({
+      status: 'confirmed',
+      by: 'Kofi Darkwa',
+      at: SERVER_TIME,
+    });
+  });
+
+  test('accepted, but the internet goes before the answer to the next pull: still confirmed', async () => {
+    const fake = fakeServer();
+    await syncOnce(db, fake.client);
+    await db.class_list_checks.put({
+      id: NOTE,
+      class_id: CLASS_4A,
+      result: 'problem',
+      note: 'Ama is missing',
+      students_fingerprint: seen,
+      checked_by: null,
+      created_at: SERVER_TIME,
+      archived_at: null,
+    });
+    // This phone's clock is years slow; the newest check must still win.
+    await queueClassListCheck(db, CLASS_4A, confirmed, 0);
+    expect(await state()).toMatchObject({ status: 'confirmed' });
+    fake.client.pull.mockRejectedValueOnce(new Error('offline'));
+    await expect(syncOnce(db, fake.client)).rejects.toThrow('offline');
+    expect(await db.outbox.count()).toBe(0);
+    expect(await state()).toMatchObject({ status: 'confirmed', note: null });
+  });
+
+  test('changing your mind before it is sent: only the last word goes', async () => {
+    const fake = fakeServer();
+    await syncOnce(db, fake.client);
+    await queueClassListCheck(db, CLASS_4A, confirmed, 1);
+    await queueGuardianEdit(db, AKOSUA, { occupation: 'Nurse' }, 2);
+    await queueClassListCheck(db, CLASS_4A, wrong, 3);
+    expect(await state()).toMatchObject({ status: 'problem', note: 'Ama is missing' });
+    await syncOnce(db, fake.client, { now: () => 4 });
+    expect(fake.uploads.flat().map((op) => op.changes)).toEqual([{ occupation: 'Nurse' }, wrong]);
+  });
+
+  test('someone joins the class: the list needs checking again, and the old note still shows', async () => {
+    await syncOnce(db, fakeServer().client);
+    await queueClassListCheck(db, CLASS_4A, wrong);
+    const [kwame] = fixtures.students;
+    const [enrolment] = fixtures.enrolments;
+    await db.students.put({ ...kwame, id: NOTE } as SyncRows['students']);
+    await db.enrolments.put({
+      ...enrolment,
+      id: LINK,
+      student_id: NOTE,
+    } as SyncRows['enrolments']);
+    expect(await state()).toMatchObject({ status: 'changed', note: 'Ama is missing' });
+  });
+
+  test('refused because the list changed: undone at once, with the reason', async () => {
+    const fake = fakeServer();
+    await syncOnce(db, fake.client);
+    fake.refuse.add(CLASS_4A);
+    fake.refuseWith({ code: 'class_list_changed', message: 'This list has changed.' });
+    await queueClassListCheck(db, CLASS_4A, confirmed);
+    await syncOnce(db, fake.client);
+    expect(await db.outbox.count()).toBe(0);
+    expect(await db.problems.toArray()).toEqual([
+      expect.objectContaining({
+        kind: 'class_list_check',
+        who: 'Basic 4A',
+        message: 'This list has changed.',
+      }),
+    ]);
+    expect(await state()).toMatchObject({ status: 'waiting' });
+  });
+
+  test('one replaced while it was being sent: the server’s “no” to it is ignored', async () => {
+    const fake = fakeServer();
+    await syncOnce(db, fake.client);
+    await queueClassListCheck(db, CLASS_4A, confirmed);
+    fake.client.upload.mockImplementationOnce(async (ops) => {
+      await queueClassListCheck(db, CLASS_4A, wrong);
+      return {
+        results: ops.map(({ id }) => ({ id, status: 'refused', code: 'forbidden', message: '' })),
+      };
+    });
+    await syncOnce(db, fake.client);
+    expect((await db.outbox.toArray()).map((entry) => entry.changes)).toEqual([wrong]);
+    expect(await db.problems.count()).toBe(0);
   });
 });
 

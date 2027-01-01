@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  classListResultSchema,
   enrolmentStatusSchema,
   levelStageSchema,
   relationshipSchema,
@@ -7,6 +8,7 @@ import {
   sexSchema,
   studentStatusSchema,
 } from '../enums';
+import { classListCheckSchema } from './class-lists';
 import { dateOnlySchema, timestampSchema } from './common';
 import { guardianEditSchema } from './guardians';
 
@@ -26,6 +28,7 @@ export const SYNC_TABLES = [
   'guardians',
   'student_guardians',
   'student_medical_notes',
+  'class_list_checks',
 ] as const;
 export const syncTableSchema = z.enum(SYNC_TABLES);
 export type SyncTable = z.infer<typeof syncTableSchema>;
@@ -121,6 +124,17 @@ export const syncRowSchemas = {
     created_at: timestampSchema,
     archived_at: archivedAt,
   }),
+  class_list_checks: z.object({
+    id: z.uuid(),
+    class_id: z.uuid(),
+    result: classListResultSchema,
+    note: z.string().nullable(),
+    students_fingerprint: z.string(),
+    /** Who checked the list, copied from their login when the row is sent. */
+    checked_by: z.string().nullable(),
+    created_at: timestampSchema,
+    archived_at: archivedAt,
+  }),
 } as const satisfies Record<SyncTable, z.ZodType>;
 
 export type SyncRows = { [T in SyncTable]: z.infer<(typeof syncRowSchemas)[T]> };
@@ -159,9 +173,27 @@ export type SyncCursor = z.infer<typeof syncCursorSchema>;
 /** The start of a table: before every row. */
 export const SYNC_START: SyncCursor = { txid: '0', id: '00000000-0000-0000-0000-000000000000' };
 
+/** The tables the first version of the app knew. Later versions say what they know (`tables`). */
+export const FIRST_SYNC_TABLES = [
+  'academic_years',
+  'levels',
+  'classes',
+  'families',
+  'students',
+  'enrolments',
+  'guardians',
+  'student_guardians',
+  'student_medical_notes',
+] as const satisfies readonly SyncTable[];
+
 /** `POST /sync/pull`. A table with no cursor is sent from the start. */
 export const syncPullRequestSchema = z.strictObject({
   cursors: z.partialRecord(syncTableSchema, syncCursorSchema),
+  /**
+   * The tables this version of the app can store. An app that hasn't been updated yet would stop
+   * syncing if it were sent one it doesn't know, so it is only sent these.
+   */
+  tables: z.array(z.string().max(63)).max(100).optional(),
 });
 export type SyncPullRequest = z.infer<typeof syncPullRequestSchema>;
 
@@ -203,7 +235,7 @@ export const syncRowsResponseSchema = z.object({
   rows: z.array(z.record(z.string(), z.unknown())),
 });
 
-/** One change made on a device. Today only guardian edits can be made offline. */
+/** One change made on a device, possibly offline. */
 export const syncOperationSchema = z.discriminatedUnion('kind', [
   z.object({
     /** Made on the device; also the key that makes a re-sent change harmless. */
@@ -213,12 +245,22 @@ export const syncOperationSchema = z.discriminatedUnion('kind', [
     /** Checked against `guardianEditSchema` on the server, one change at a time. */
     changes: z.record(z.string(), z.unknown()),
   }),
+  z.object({
+    /** Also becomes the id of the saved check. */
+    id: z.uuid(),
+    kind: z.literal('class_list_check'),
+    /** The class. */
+    rowId: z.uuid(),
+    /** Checked against `classListCheckSchema` on the server. */
+    changes: z.record(z.string(), z.unknown()),
+  }),
 ]);
 export type SyncOperation = z.infer<typeof syncOperationSchema>;
 
 /** The changes a device may queue, with the fields the server will accept. */
 export const SYNC_OPERATION_SCHEMAS = {
   guardian_edit: guardianEditSchema,
+  class_list_check: classListCheckSchema,
 } as const;
 
 export const syncUploadRequestSchema = z.strictObject({
