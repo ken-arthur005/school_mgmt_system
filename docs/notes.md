@@ -132,6 +132,12 @@ How it works:
   longer stops phones that haven't updated. Never add to `FIRST_SYNC_TABLES`.
 - **Dexie version 2:** adds `class_list_checks`, and an index on `problems.at`. Without that index,
   opening "Some changes didn't save" crashed the app (since Sprint 4).
+- **End-to-end tests:** `e2e/school-setup.spec.ts` covers a temporary password, a small import and
+  an offline class list check. It can be run again and again on the dev data: it ends with the
+  teacher's usual password, and the two imported children (in Creche) are added only once. It needs
+  `E2E_HEAD_EMAIL` in `apps/api/.env`.
+- **More:** `docs/decisions/0003-data-import.md` (why the import works this way) and
+  `docs/runbooks/import.md` (how to rehearse and run it).
 - **API tests:** `setup.test.ts`, `staff.test.ts`, `enrolment.test.ts`, `class-lists.test.ts`,
   `imports.test.ts` (two) and `access-matrix.test.ts` each have their own database
   (`startTestApp(database)`), because they change classes, teachers and logins the other files count on.

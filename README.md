@@ -21,18 +21,19 @@ pnpm dev
 
 ## Commands
 
-| Command            | What it does                                    |
-| ------------------ | ----------------------------------------------- |
-| `pnpm dev`         | Runs web, api and worker in watch mode          |
-| `pnpm build`       | Builds all apps                                 |
-| `pnpm typecheck`   | Type-checks every package                       |
-| `pnpm lint`        | ESLint                                          |
-| `pnpm format`      | Prettier (write); `pnpm format:check` to check  |
-| `pnpm test`        | Vitest across the workspace (needs the test DB) |
-| `pnpm db:test:up`  | Starts the local test database (Docker)         |
-| `pnpm db:generate` | Generates a migration from schema changes       |
-| `pnpm db:migrate`  | Applies migrations to `DATABASE_URL`            |
-| `pnpm db:seed`     | Wipes the data and seeds the demo school        |
-| `pnpm db:reset`    | Drops our tables, migrates and seeds            |
+| Command              | What it does                                         |
+| -------------------- | ---------------------------------------------------- |
+| `pnpm dev`           | Runs web, api and worker in watch mode               |
+| `pnpm build`         | Builds all apps                                      |
+| `pnpm typecheck`     | Type-checks every package                            |
+| `pnpm lint`          | ESLint                                               |
+| `pnpm format`        | Prettier (write); `pnpm format:check` to check       |
+| `pnpm test`          | Vitest across the workspace (needs the test DB)      |
+| `pnpm db:test:up`    | Starts the local test database (Docker)              |
+| `pnpm db:generate`   | Generates a migration from schema changes            |
+| `pnpm db:migrate`    | Applies migrations to `DATABASE_URL`                 |
+| `pnpm db:seed`       | Wipes the data and seeds the demo school             |
+| `pnpm db:reset`      | Drops our tables, migrates and seeds                 |
+| `pnpm import:sample` | Writes a made-up student list to try the import with |
 
-Deploying: see `docs/runbooks/deploy.md`.
+Deploying: see `docs/runbooks/deploy.md`. Importing students: see `docs/runbooks/import.md`.

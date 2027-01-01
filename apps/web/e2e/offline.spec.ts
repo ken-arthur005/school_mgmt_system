@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { signIn, syncBar } from './sign-in';
 
 // Sprint 4's "done when": airplane mode → edit → reconnect works 10 times in a row.
 // Needs the same setup as records.spec.ts (seeded dev database, dev logins in apps/api/.env).
@@ -8,15 +9,6 @@ const { E2E_TEACHER_EMAIL, E2E_SUBJECT_TEACHER_EMAIL, DEV_LOGIN_PASSWORD } = pro
 const ROUNDS = 10;
 /** The local API that playwright.config.ts starts. */
 const API = 'http://localhost:3000';
-
-async function signIn(page: Page, email: string) {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(DEV_LOGIN_PASSWORD ?? '');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  // The first sign-in on a device downloads the person's records first.
-  await expect(page.getByRole('heading', { name: /^Good / })).toBeVisible({ timeout: 60_000 });
-}
 
 /** How many rows a table holds in this browser's copy. */
 function countLocal(page: Page, table: string): Promise<number> {
@@ -58,9 +50,6 @@ function serverGuardian(page: Page, id: string) {
     [API, id] as const,
   );
 }
-
-const syncBar = (page: Page, text: string | RegExp) =>
-  page.locator('p[role="status"]', { hasText: text });
 
 test('a class teacher holds only their class, and offline edits reach the server 10 times in a row', async ({
   page,

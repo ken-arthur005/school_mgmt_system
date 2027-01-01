@@ -89,6 +89,13 @@ makes the simpler approach safe.
 - **Searching by a parent's phone** finds nothing for roles that don't hold parents (subject
   teachers); online the API could find them.
 
+## Since then
+
+- **Sprint 5** added the second kind of offline change, class list checks, and `class_list_checks`
+  as a synced table. The app now tells `/sync/pull` which tables it can store, so a phone that
+  hasn't updated keeps syncing. A check of a list that has since changed is undone at the first
+  refusal, not the third.
+
 ## When to revisit
 
 If the app serves many schools, or real-time features need changes within seconds, compare again

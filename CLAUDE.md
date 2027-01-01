@@ -557,9 +557,9 @@ unclear and ask.
 The work is split into phases and one-week-style sprints, but **sprints are numbered, not dated**.
 Do the current sprint's work; don't build later-sprint features early unless asked.
 
-**Current sprint: Sprint 5** ← Claude Code updates this line, only when a sprint is completely done (see §17).
+**Current sprint: Sprint 6** ← Claude Code updates this line, only when a sprint is completely done (see §17).
 
-**Completed sprints:** Sprint 0, Sprint 1, Sprint 2, Sprint 3, Sprint 4
+**Completed sprints:** Sprint 0, Sprint 1, Sprint 2, Sprint 3, Sprint 4, Sprint 5
 
 ### Phase 1: Money and records (Sprints 0–11)
 
@@ -602,13 +602,14 @@ Do the current sprint's work; don't build later-sprint features early unless ask
 - Decision note: why Dexie instead of PowerSync (`docs/decisions/`).
 - *Done when:* airplane mode → edit → reconnect works reliably 10 times in a row.
 
-**Sprint 5: School setup and data import**
+**Sprint 5: School setup and data import** ✅ Done
 - Setup screens: academic year, terms, levels, classes/streams, subjects, staff accounts.
 - Import wizard: upload Excel/CSV → validate every row (missing fields, phone format, duplicates,
   unknown classes) → dry run with a fix list → import in one transaction → idempotent re-runs.
 - Class teachers confirm their class lists in the app.
-- *Done when:* every current student is imported with at least one guardian phone, and every class
-  list is confirmed.
+- *Done when:* a messy made-up file of about 917 students imports with every student having a
+  guardian phone, a second upload adds nothing, and a class teacher can confirm a list, including
+  offline. (The real import is in Sprint 11.)
 
 **Sprint 6: Fees and billing**
 - Fee items, fee structures per class/term, optional items, discounts and scholarships.
@@ -654,6 +655,9 @@ Do the current sprint's work; don't build later-sprint features early unless ask
 - *Done when:* the restore drill succeeds and all E2E tests pass on staging.
 
 **Sprint 11: Launch and parallel run**
+- Wipe the made-up data, switch to production and import the real student list
+  (`docs/runbooks/import.md`): every current student with at least one guardian phone.
+- Every class teacher confirms their real class list.
 - Go live for bursar, office and head. Paper receipt book runs alongside.
 - Daily comparison of system cash-up vs paper; fix issues quickly.
 - *Phase 1 gate:* system cash-up matches paper for two consecutive weeks.

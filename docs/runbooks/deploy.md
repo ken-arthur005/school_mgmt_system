@@ -95,6 +95,17 @@ the file too.
   change a parent's phone, switch it off again, and see "All saved" and the new number on another
   device.
 
+## Sprint 5 changes (setup, staff logins, import, class lists)
+
+- **Migrations first.** `0007` and `0008` must be applied before the API code that uses them. The
+  developer applied them to Supabase dev on 01/01/2027.
+- **No new environment variables** on Render or Cloudflare. `SUPABASE_SECRET_KEY` is now also used
+  to create staff logins and reset passwords.
+- **Phones must take the app update before the first import.** An older app can't read a student
+  with no date of birth and stops syncing.
+- **Check after deploying:** on a made-up member of staff, give a login, sign in with the temporary
+  password and choose a new one.
+
 ## If something goes wrong
 
 | What you see                                                                     | Cause and fix                                                                                                                                                                                                                           |
