@@ -6,6 +6,7 @@ import {
   School,
   Search,
   Settings,
+  UserPlus,
   UserSearch,
   UsersRound,
 } from 'lucide-react';
@@ -106,6 +107,14 @@ export function HomeTasks({ me, summary }: { me: Me; summary: HomeSummary }) {
           icon={UserSearch}
           title={copy.findParent}
           hint={copy.findParentHint}
+        />
+      )}
+      {can(me.roles, 'students.enrol') && (
+        <TaskLink
+          to="/students/new"
+          icon={UserPlus}
+          title={copy.addStudent}
+          hint={copy.addStudentHint}
         />
       )}
       <TaskLink to="/classes" icon={School} title={copy.classes} hint={copy.classesHint} />

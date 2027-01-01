@@ -10,6 +10,7 @@ import {
 import type { JWTVerifyGetKey } from 'jose';
 import type { Env } from './env';
 import { deviceRoutes } from './modules/devices/routes';
+import { enrolmentRoutes } from './modules/enrolment/routes';
 import { guardianRoutes } from './modules/guardians/routes';
 import { familyRoutes } from './modules/families/routes';
 import { healthRoutes } from './modules/health/routes';
@@ -68,6 +69,7 @@ export async function buildApp(env: Env, deps: AppDeps): Promise<FastifyInstance
   const services = { db: deps.db, photos: deps.photos, staffAuth: deps.staffAuth, log: app.log };
   await app.register(meRoutes, { services });
   await app.register(studentRoutes, { services });
+  await app.register(enrolmentRoutes, { services, now });
   await app.register(guardianRoutes, { services });
   await app.register(linkRoutes, { services });
   await app.register(familyRoutes, { services });

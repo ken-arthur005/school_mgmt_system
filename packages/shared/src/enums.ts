@@ -43,6 +43,14 @@ export const STUDENT_STATUSES = ['active', 'withdrawn', 'graduated', 'transferre
 export const studentStatusSchema = z.enum(STUDENT_STATUSES);
 export type StudentStatus = z.infer<typeof studentStatusSchema>;
 
+/** Why a student left before finishing. (Finishing JHS 3 is `graduated`, set at the year's end.) */
+export const LEAVING_REASONS = [
+  'withdrawn',
+  'transferred',
+] as const satisfies readonly StudentStatus[];
+export const leavingReasonSchema = z.enum(LEAVING_REASONS);
+export type LeavingReason = z.infer<typeof leavingReasonSchema>;
+
 /** One student's place in one class for one academic year. */
 export const ENROLMENT_STATUSES = [
   'active',

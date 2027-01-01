@@ -127,11 +127,15 @@ const phoneMatches = (guardian: Guardian, phone: string) =>
   guardian.whatsapp_phone === phone ||
   guardian.secondary_phone === phone;
 
-/** Current students matching a name, an admission number or a guardian's phone. */
+/**
+ * Students matching a name, an admission number or a guardian's phone. Those who have left come
+ * after the others, and only when asked for.
+ */
 export async function searchStudents(
   db: LocalDb,
   q: string,
   photos: PhotoBook,
+  options: { includeLeft: boolean } = { includeLeft: false },
 ): Promise<StudentListResponse> {
   const terms = searchTerms(q);
   let found: Student[];
@@ -153,7 +157,9 @@ export async function searchStudents(
       )
       .toArray();
   }
-  const matches = found.filter(current).sort(byName);
+  const matches = found
+    .filter((row) => (options.includeLeft ? row.archived_at === null : current(row)))
+    .sort((a, b) => Number(current(b)) - Number(current(a)) || byName(a, b));
   const access = await accessOf(db);
   return listOf(
     await summaries(db, matches.slice(0, SEARCH_PAGE_SIZE), access.academicYearId, photos),

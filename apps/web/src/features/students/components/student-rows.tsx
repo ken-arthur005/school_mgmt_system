@@ -1,5 +1,4 @@
 import type { StudentSummary } from '@school-mgmt/shared';
-import { Badge } from '@/components/panel';
 import { PersonLink } from '@/components/person';
 import { fullName, STATUS_LABELS } from '@/lib/labels';
 
@@ -15,12 +14,14 @@ export function StudentRows({ students }: { students: readonly StudentSummary[] 
             surname={student.surname}
             photoUrl={student.photoUrl}
             title={fullName(student)}
-            detail={[student.className, student.admissionNumber].filter(Boolean).join(' · ')}
-            badge={
-              student.status === 'active' ? undefined : (
-                <Badge tone="warning">{STATUS_LABELS[student.status]}</Badge>
-              )
-            }
+            // In the line below the name, not a badge beside it: on a phone a badge cuts the name.
+            detail={[
+              student.status !== 'active' && STATUS_LABELS[student.status],
+              student.className,
+              student.admissionNumber,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           />
         </li>
       ))}

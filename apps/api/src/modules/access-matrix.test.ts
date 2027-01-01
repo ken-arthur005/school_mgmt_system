@@ -45,6 +45,7 @@ let asamoahFamilyId: string;
 /** Someone with a login who isn't one of the eight callers. */
 let otherStaffId: string;
 let levelIds: string[];
+let basic4aId: string;
 
 const NEW_NOTE_ID = '0190a0a0-0000-7000-8000-00000000a001';
 const NEW_LINK_ID = '0190a0a0-0000-7000-8000-00000000a002';
@@ -75,6 +76,7 @@ const NEW_STAFF = {
   phone: null,
   email: null,
 };
+const NEW_STUDENT_ID = '0190a0a0-0000-7000-8000-00000000a00b';
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
 
 beforeAll(async () => {
@@ -114,6 +116,11 @@ beforeAll(async () => {
     sql`select id from levels order by sort_order`,
   );
   levelIds = levels.map((row) => row.id);
+  const basic4a = await ctx.db.execute<{ id: string }>(
+    sql`select c.id from classes c join academic_years y on y.id = c.academic_year_id
+        where y.name = '2026/2027' and c.name = 'Basic 4A'`,
+  );
+  basic4aId = basic4a[0]?.id ?? '';
 });
 
 afterAll(async () => {
@@ -378,7 +385,54 @@ const ACCOUNT_ENDPOINTS: readonly Endpoint[] = [
   },
 ];
 
+/** Each finds the student the one before it added or changed. */
+const ENROLMENT_ENDPOINTS: readonly Endpoint[] = [
+  {
+    name: 'POST /students',
+    method: 'POST',
+    url: () => '/students',
+    body: () => ({
+      id: NEW_STUDENT_ID,
+      surname: 'Matrix',
+      firstName: 'Student',
+      otherNames: null,
+      sex: 'female',
+      dateOfBirth: null,
+      admittedOn: null,
+      classId: basic4aId,
+      isBoarder: false,
+      guardian: {
+        linkId: '0190a0a0-0000-7000-8000-00000000a00c',
+        relationship: 'aunt',
+        guardian: { kind: 'existing', guardianId: abenaKuffourId },
+      },
+    }),
+    allowed: EDITORS,
+  },
+  {
+    name: 'PUT /students/:id/class',
+    method: 'PUT',
+    url: () => `/students/${NEW_STUDENT_ID}/class`,
+    body: () => ({ classId: basic4aId, isBoarder: false }),
+    allowed: EDITORS,
+  },
+  {
+    name: 'POST /students/:id/left',
+    method: 'POST',
+    url: () => `/students/${NEW_STUDENT_ID}/left`,
+    body: { reason: 'withdrawn', leftOn: '2026-10-01' },
+    allowed: EDITORS,
+  },
+  {
+    name: 'POST /students/:id/return',
+    method: 'POST',
+    url: () => `/students/${NEW_STUDENT_ID}/return`,
+    allowed: EDITORS,
+  },
+];
+
 const ENDPOINTS: readonly Endpoint[] = [
+  ...ENROLMENT_ENDPOINTS,
   ...SETUP_ENDPOINTS,
   ...ACCOUNT_ENDPOINTS,
   { name: 'GET /me', method: 'GET', url: () => '/me', allowed: WHO },

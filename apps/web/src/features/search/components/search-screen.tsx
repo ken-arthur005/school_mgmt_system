@@ -1,11 +1,12 @@
-import { formatGhanaPhone } from '@school-mgmt/shared';
+import { formatGhanaPhone, reachFor } from '@school-mgmt/shared';
+import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Panel } from '@/components/panel';
 import { PersonLink } from '@/components/person';
 import { EmptyState, ListSkeleton, Loaded } from '@/components/states';
-import { Input } from '@/components/ui/field';
+import { Checkbox, Input } from '@/components/ui/field';
 import { useGuardianSearch } from '@/features/guardians/hooks';
-import { useCan } from '@/features/me/hooks';
+import { useCan, useMe } from '@/features/me/hooks';
 import { StudentRows } from '@/features/students/components/student-rows';
 import { useStudentSearch } from '@/features/students/hooks';
 import { fullName } from '@/lib/labels';
@@ -19,9 +20,23 @@ function More({ shown, total }: { shown: number; total: number }) {
 }
 
 function StudentResults({ q }: { q: string }) {
-  const search = useStudentSearch(q);
+  const me = useMe().data;
+  // Only people who see the whole school have former students on their device.
+  const seesLeft = me !== undefined && reachFor(me.roles, 'students.read').includes('school');
+  const [includeLeft, setIncludeLeft] = useState(false);
+  const search = useStudentSearch(q, { includeLeft });
   return (
     <Panel title={copy.students}>
+      {seesLeft && (
+        <Checkbox
+          label={copy.includeLeft}
+          checked={includeLeft}
+          className="px-2"
+          onChange={(event) => {
+            setIncludeLeft(event.target.checked);
+          }}
+        />
+      )}
       <Loaded query={search} skeleton={<ListSkeleton rows={3} />}>
         {({ items, total }) =>
           items.length === 0 ? (
@@ -95,7 +110,7 @@ export function SearchScreen() {
       {q === '' ? (
         <p className="px-2 text-muted-foreground">{copy.start}</p>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <StudentResults q={q} />
           {seesParents && <ParentResults q={q} />}
         </div>

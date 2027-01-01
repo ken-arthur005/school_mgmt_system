@@ -13,7 +13,8 @@ import { queueGuardianEdit } from './apply';
 import { createLocalDb, type LocalDb, readMeta } from './db';
 import { type SyncClient, syncOnce } from './engine';
 import { REFUSAL_GAP_MS } from './retry-policy';
-import { PhotoBook, studentDetail } from './views';
+import { studentArrived } from './arrived';
+import { PhotoBook, searchStudents, studentDetail } from './views';
 
 // The device side of sync against a pretend server: what is stored, what survives a pull, and
 // how a refused change is undone.
@@ -372,6 +373,34 @@ describe('screens built from the device', () => {
     const limited = await studentDetail(db, KWAME, new PhotoBook());
     expect(limited).not.toHaveProperty('guardians');
     expect(limited).not.toHaveProperty('medicalNotes');
+  });
+
+  test('students who have left are found only when asked for, after the others', async () => {
+    const [kwame] = fixtures.students;
+    if (kwame === undefined) throw new Error('No fixture');
+    await db.students.bulkPut([
+      { ...kwame, status: 'active' },
+      { ...kwame, id: NOTE, first_name: 'Abena', status: 'withdrawn' },
+    ] as SyncRows['students'][]);
+    const names = async (includeLeft: boolean) =>
+      (await searchStudents(db, 'asamoah', new PhotoBook(), { includeLeft })).items.map(
+        (student) => student.firstName,
+      );
+    expect(await names(false)).toEqual(['Kwame']);
+    expect(await names(true)).toEqual(['Kwame', 'Abena']);
+  });
+
+  test('waiting for a new student ends when they arrive, or when patience runs out', async () => {
+    const [kwame] = fixtures.students;
+    let here = false;
+    const waiting = studentArrived(KWAME, db, 5_000).then(() => {
+      here = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(here).toBe(false);
+    await db.students.put(kwame as SyncRows['students']);
+    await waiting;
+    await studentArrived(NOTE, db, 20);
   });
 
   test('a student not on the device → null', async () => {

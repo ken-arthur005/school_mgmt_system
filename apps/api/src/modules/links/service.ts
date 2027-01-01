@@ -13,7 +13,7 @@ const idInUse = () =>
   new ApiError(409, 'id_in_use', 'This could not be saved. Please close the form and try again.');
 
 /** The guardian to link: one on file, or a new one created in the same transaction. */
-async function resolveGuardian(
+export async function resolveGuardian(
   tx: Tx,
   user: AuthUser,
   guardian: GuardianLinkCreate['guardian'],

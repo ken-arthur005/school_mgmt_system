@@ -7,6 +7,8 @@ export const homeCopy = {
   findStudentHint: 'By name, number or a parent’s phone',
   findParent: 'Find a parent',
   findParentHint: 'By name or phone',
+  addStudent: 'Add a student',
+  addStudentHint: 'When someone new joins',
   classes: 'Classes',
   classesHint: 'Open a class list',
   families: 'Families',

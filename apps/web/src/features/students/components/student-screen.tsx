@@ -11,6 +11,7 @@ import { PhotoAvatar } from '@/features/photos/components/photo-avatar';
 import { fullName, RELIGION_LABELS, SEX_LABELS, STATUS_LABELS } from '@/lib/labels';
 import { studentCopy as copy } from '../copy';
 import { useStudent } from '../hooks';
+import { ClassPanel } from './class-panel';
 import { EditStudentDialog } from './edit-student-dialog';
 import { MedicalNotes } from './medical-notes';
 import { Siblings } from './siblings';
@@ -56,6 +57,7 @@ function DateOrMissing({ value }: { value: string | null }) {
 function Profile({ student }: { student: StudentDetail }) {
   const me = useMe();
   const mayEdit = useCan('students.edit') && student.archivedAt === null;
+  const mayEnrol = useCan('students.enrol') && student.archivedAt === null;
   const [editing, setEditing] = useState(false);
   return (
     <div className="flex flex-col gap-4">
@@ -71,6 +73,7 @@ function Profile({ student }: { student: StudentDetail }) {
           {student.medicalNotes !== undefined && (
             <MedicalNotes studentId={student.id} notes={student.medicalNotes} />
           )}
+          {mayEnrol && <ClassPanel student={student} />}
           <Panel
             title={copy.details}
             action={

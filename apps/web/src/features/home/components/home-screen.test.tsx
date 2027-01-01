@@ -55,11 +55,27 @@ describe('home tasks', () => {
     },
     {
       roles: ['admin'],
-      expected: ['Find a student', 'Find a parent', 'Classes', 'Families', 'Staff', 'School setup'],
+      expected: [
+        'Find a student',
+        'Find a parent',
+        'Add a student',
+        'Classes',
+        'Families',
+        'Staff',
+        'School setup',
+      ],
     },
     {
       roles: ['system_admin'],
-      expected: ['Find a student', 'Find a parent', 'Classes', 'Families', 'Staff', 'School setup'],
+      expected: [
+        'Find a student',
+        'Find a parent',
+        'Add a student',
+        'Classes',
+        'Families',
+        'Staff',
+        'School setup',
+      ],
     },
   ])('$roles → $expected', async ({ roles, expected }) => {
     await show(roles, NO_CLASS);

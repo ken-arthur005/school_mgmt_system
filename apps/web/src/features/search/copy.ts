@@ -2,6 +2,7 @@ export const searchCopy = {
   title: 'Search',
   label: 'Name, admission number or phone number',
   students: 'Students',
+  includeLeft: 'Also show students who have left',
   parents: 'Parents',
   start: 'Type a name, an admission number or a parent’s phone number.',
   noStudents: 'No student matches.',

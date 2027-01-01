@@ -1,8 +1,6 @@
 import {
-  formatGhanaPhone,
   type GuardianSummary,
   guardianLinkCreateSchema,
-  possibleDuplicateSchema,
   type Relationship,
   RELATIONSHIPS,
   type StudentDetail,
@@ -11,19 +9,15 @@ import {
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { PersonButton } from '@/components/person';
-import { EmptyState, ListSkeleton, Loaded } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Checkbox, Field, FormError, Input, Select } from '@/components/ui/field';
 import { useAddGuardianLink } from '@/features/students/hooks';
-import { ApiError, errorMessage } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { payloadResolver } from '@/lib/form-resolver';
 import { fullName, RELATIONSHIP_LABELS } from '@/lib/labels';
-import { useDebounced } from '@/lib/use-debounced';
-import { cn } from '@/lib/utils';
 import { guardianCopy } from '../copy';
-import { useGuardianSearch } from '../hooks';
+import { GuardianFinder, GuardianMatches, guardianMatches, GuardianTabs } from './guardian-choice';
 
 const copy = guardianCopy.link;
 
@@ -64,63 +58,6 @@ function linkRequest(values: Values, who: Who, ids: Ids, confirmNew: boolean) {
             confirmNew,
           },
   };
-}
-
-function FindExisting({
-  exclude,
-  onPick,
-}: {
-  exclude: readonly string[];
-  onPick: (guardian: GuardianSummary) => void;
-}) {
-  const [text, setText] = useState('');
-  const q = useDebounced(text.trim());
-  const search = useGuardianSearch(q);
-  return (
-    <div className="flex flex-col gap-2">
-      <Field label={copy.find}>
-        {(field) => (
-          <Input
-            {...field}
-            type="search"
-            value={text}
-            maxLength={100}
-            placeholder={copy.findHint}
-            onChange={(event) => {
-              setText(event.target.value);
-            }}
-          />
-        )}
-      </Field>
-      {q !== '' && (
-        <Loaded query={search} skeleton={<ListSkeleton rows={2} />}>
-          {({ items }) => {
-            const choices = items.filter((guardian) => !exclude.includes(guardian.id));
-            return choices.length === 0 ? (
-              <EmptyState title={copy.none} />
-            ) : (
-              <ul className="max-h-64 overflow-y-auto">
-                {choices.map((guardian) => (
-                  <li key={guardian.id}>
-                    <PersonButton
-                      firstName={guardian.firstName}
-                      surname={guardian.surname}
-                      photoUrl={guardian.photoUrl}
-                      title={fullName(guardian)}
-                      detail={formatGhanaPhone(guardian.primaryPhone)}
-                      onClick={() => {
-                        onPick(guardian);
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
-            );
-          }}
-        </Loaded>
-      )}
-    </div>
-  );
 }
 
 export function AddGuardianDialog({
@@ -168,10 +105,7 @@ export function AddGuardianDialog({
       });
     });
 
-  const duplicate =
-    save.error instanceof ApiError && save.error.code === 'possible_duplicate'
-      ? possibleDuplicateSchema.safeParse(save.error.details).data?.matches
-      : undefined;
+  const duplicate = guardianMatches(save.error);
 
   const text = (name: 'firstName' | 'surname' | 'primaryPhone' | 'whatsappPhone') => (
     <Field label={guardianCopy.labels[name]} error={errors[name]?.message}>
@@ -194,27 +128,10 @@ export function AddGuardianDialog({
 
   return (
     <Dialog onClose={onClose} title={copy.title}>
-      <div className="grid grid-cols-2 gap-1 rounded-full bg-secondary p-1">
-        {(['existing', 'new'] as const).map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            aria-pressed={tab === kind}
-            onClick={() => {
-              choose(kind);
-            }}
-            className={cn(
-              'min-h-11 rounded-full font-semibold transition-colors',
-              tab === kind ? 'bg-card shadow-panel' : 'text-muted-foreground',
-            )}
-          >
-            {copy[kind]}
-          </button>
-        ))}
-      </div>
+      <GuardianTabs value={tab} onChange={choose} />
 
       {who === undefined ? (
-        <FindExisting
+        <GuardianFinder
           exclude={(student.guardians ?? []).map((guardian) => guardian.guardianId)}
           onPick={setPicked}
         />
@@ -269,24 +186,14 @@ export function AddGuardianDialog({
           />
           {duplicate !== undefined ? (
             <>
-              <ul>
-                {duplicate.map((match) => (
-                  <li key={match.id}>
-                    <PersonButton
-                      firstName={match.firstName}
-                      surname={match.surname}
-                      photoUrl={match.photoUrl}
-                      title={fullName(match)}
-                      detail={`${copy.useThis} · ${formatGhanaPhone(match.primaryPhone)}`}
-                      onClick={() => {
-                        save.reset();
-                        setPicked(match);
-                        setTab('existing');
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
+              <GuardianMatches
+                matches={duplicate}
+                onPick={(match) => {
+                  save.reset();
+                  setPicked(match);
+                  setTab('existing');
+                }}
+              />
               <Button
                 needsInternet
                 variant="outline"

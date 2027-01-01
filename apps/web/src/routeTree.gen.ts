@@ -27,6 +27,7 @@ import { Route as AppSetupSubjectsRouteImport } from './routes/_app/setup.subjec
 import { Route as AppStaffIndexRouteImport } from './routes/_app/staff.index'
 import { Route as AppStaffStaffIdRouteImport } from './routes/_app/staff.$staffId'
 import { Route as AppStudentsStudentIdRouteImport } from './routes/_app/students.$studentId'
+import { Route as AppStudentsNewRouteImport } from './routes/_app/students.new'
 import { Route as AppSetupTeachersIndexRouteImport } from './routes/_app/setup.teachers.index'
 import { Route as AppSetupTeachersClassIdRouteImport } from './routes/_app/setup.teachers.$classId'
 import { Route as AppSetupYearsIndexRouteImport } from './routes/_app/setup.years.index'
@@ -121,6 +122,11 @@ const AppStudentsStudentIdRoute = AppStudentsStudentIdRouteImport.update({
   path: '/students/$studentId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppStudentsNewRoute = AppStudentsNewRouteImport.update({
+  id: '/students/new',
+  path: '/students/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSetupTeachersIndexRoute = AppSetupTeachersIndexRouteImport.update({
   id: '/setup/teachers/',
   path: '/setup/teachers/',
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/setup/subjects': typeof AppSetupSubjectsRoute
   '/staff/$staffId': typeof AppStaffStaffIdRoute
   '/students/$studentId': typeof AppStudentsStudentIdRoute
+  '/students/new': typeof AppStudentsNewRoute
   '/classes/': typeof AppClassesIndexRoute
   '/families/': typeof AppFamiliesIndexRoute
   '/setup/': typeof AppSetupIndexRoute
@@ -179,6 +186,7 @@ export interface FileRoutesByTo {
   '/setup/subjects': typeof AppSetupSubjectsRoute
   '/staff/$staffId': typeof AppStaffStaffIdRoute
   '/students/$studentId': typeof AppStudentsStudentIdRoute
+  '/students/new': typeof AppStudentsNewRoute
   '/classes': typeof AppClassesIndexRoute
   '/families': typeof AppFamiliesIndexRoute
   '/setup': typeof AppSetupIndexRoute
@@ -204,6 +212,7 @@ export interface FileRoutesById {
   '/_app/setup/subjects': typeof AppSetupSubjectsRoute
   '/_app/staff/$staffId': typeof AppStaffStaffIdRoute
   '/_app/students/$studentId': typeof AppStudentsStudentIdRoute
+  '/_app/students/new': typeof AppStudentsNewRoute
   '/_app/classes/': typeof AppClassesIndexRoute
   '/_app/families/': typeof AppFamiliesIndexRoute
   '/_app/setup/': typeof AppSetupIndexRoute
@@ -229,6 +238,7 @@ export interface FileRouteTypes {
     | '/setup/subjects'
     | '/staff/$staffId'
     | '/students/$studentId'
+    | '/students/new'
     | '/classes/'
     | '/families/'
     | '/setup/'
@@ -252,6 +262,7 @@ export interface FileRouteTypes {
     | '/setup/subjects'
     | '/staff/$staffId'
     | '/students/$studentId'
+    | '/students/new'
     | '/classes'
     | '/families'
     | '/setup'
@@ -276,6 +287,7 @@ export interface FileRouteTypes {
     | '/_app/setup/subjects'
     | '/_app/staff/$staffId'
     | '/_app/students/$studentId'
+    | '/_app/students/new'
     | '/_app/classes/'
     | '/_app/families/'
     | '/_app/setup/'
@@ -419,6 +431,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStudentsStudentIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/students/new': {
+      id: '/_app/students/new'
+      path: '/students/new'
+      fullPath: '/students/new'
+      preLoaderRoute: typeof AppStudentsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/setup/teachers/': {
       id: '/_app/setup/teachers/'
       path: '/setup/teachers'
@@ -463,6 +482,7 @@ interface AppRouteChildren {
   AppSetupSubjectsRoute: typeof AppSetupSubjectsRoute
   AppStaffStaffIdRoute: typeof AppStaffStaffIdRoute
   AppStudentsStudentIdRoute: typeof AppStudentsStudentIdRoute
+  AppStudentsNewRoute: typeof AppStudentsNewRoute
   AppClassesIndexRoute: typeof AppClassesIndexRoute
   AppFamiliesIndexRoute: typeof AppFamiliesIndexRoute
   AppSetupIndexRoute: typeof AppSetupIndexRoute
@@ -486,6 +506,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSetupSubjectsRoute: AppSetupSubjectsRoute,
   AppStaffStaffIdRoute: AppStaffStaffIdRoute,
   AppStudentsStudentIdRoute: AppStudentsStudentIdRoute,
+  AppStudentsNewRoute: AppStudentsNewRoute,
   AppClassesIndexRoute: AppClassesIndexRoute,
   AppFamiliesIndexRoute: AppFamiliesIndexRoute,
   AppSetupIndexRoute: AppSetupIndexRoute,

@@ -9,6 +9,7 @@ export * from './schemas/devices';
 export * from './schemas/families';
 export * from './schemas/guardians';
 export * from './schemas/health';
+export * from './schemas/enrolment';
 export * from './schemas/links';
 export * from './schemas/me';
 export * from './schemas/photos';

@@ -17,8 +17,9 @@ reasoning lives in `docs/decisions/`. Update this file as decisions happen, not 
 - **Device id:** filled from Sprint 4 (`x-device-id` on every call; see Sprint 4 below).
 - **Boarders** are `enrolments.is_boarder` in the current year (the seed sets it for JHS 3).
   Housemasters see these students. Houses and beds come in Phase 4.
-- **Creating and archiving** students and guardians outside linking: not built yet. Creating
-  students comes with import (Sprint 5), as does merging duplicate guardians.
+- **Archiving** students and guardians: not built. Students are added and marked as left (Sprint 5);
+  a guardian is only created together with a link to a student. Matching duplicate guardians comes
+  with the import (Sprint 5, step 5).
 - **Web bundle:** about 280 kB compressed on first load after Sprint 4 (260 kB before). The
   shared chunk holds Supabase and the phone-number library; trim if it grows.
 - **Money permissions are coarse** (`fees.read`, `fees.manage`, `payments.read`,
@@ -60,8 +61,8 @@ How it works:
   rehearse the import.
 - **School setup** (`modules/setup`, `features/setup`): years and terms, levels and subjects for
   `setup.manage`; classes and teachers for `classes.manage`, so the office too. Online only. Every
-  change goes through `setupChange()`, which holds the school's row so changes take turns. Step 4
-  must hold the class's row when it puts a student in a class: a class is only removed when empty.
+  change goes through `setupChange()`, which holds the school's row so changes take turns. So
+  does putting a student in a class, because a class is only removed when empty.
 - **The current year is a date, not a setting:** on a year's first day the whole app moves to its
   classes. A year that has begun and has classes can't be moved into the future.
 - **Finished years are frozen:** their classes and teachers can't be changed. Renaming a level
@@ -88,7 +89,18 @@ How it works:
 - **Switching a login off** sets `users.archived_at`, bans the Supabase account and signs out the
   devices the person used last, which wipes them. An office computer they shared but weren't the last
   to use stays signed in for the others; their own login is refused there too.
-- **API tests:** `setup.test.ts`, `staff.test.ts` and `access-matrix.test.ts` each have their own database
+- **Adding, moving and leaving** (`modules/enrolment`, permission `students.enrol`), online only and
+  for this year's classes only. Next year's classes are filled by promotion (Phase 3).
+  - Admission numbers come from `nextAdmissionNumbers()`, which must run inside `setupChange()` so
+    two students never get the same one. The import (step 5) must use it too.
+  - Adding asks first if a student with that name, or a guardian with that phone, is on file.
+  - Moving changes the year's one enrolment; `audit_log` keeps the old class. A Ghanaian language
+    the new class doesn't offer is cleared.
+  - Leaving sets `withdrawn` or `transferred` on the student and this year's enrolment, with the
+    last day. Class, guardians and family stay, so "Bring back" (also the Undo) restores them.
+  - JHS 3 is ticked as boarding by default (`usuallyBoards()`); the office can change it.
+  - The search screen can also show students who have left, for school-wide roles.
+- **API tests:** `setup.test.ts`, `staff.test.ts`, `enrolment.test.ts` and `access-matrix.test.ts` each have their own database
   (`startTestApp(database)`), because they change classes, teachers and logins the other files count on.
 
 ## Sprint 4: Offline spike

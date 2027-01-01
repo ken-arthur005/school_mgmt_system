@@ -1,11 +1,14 @@
 import {
+  type ClassPlace,
   type guardianLinkCreateSchema,
   type GuardianLinkEdit,
   type MedicalNoteCreate,
   type SiblingAdd,
+  type studentCreateSchema,
   type StudentDetail,
   studentDetailSchema,
   type StudentEdit,
+  type StudentLeft,
 } from '@school-mgmt/shared';
 import type { z } from 'zod';
 import { api } from '@/lib/api';
@@ -16,14 +19,17 @@ import { useSave } from '@/lib/use-save';
 // Reads come from the copy on this device, so they work without internet. Changes other than
 // guardian contact details still go straight to the API and need a connection.
 
+const NOT_LEFT = { includeLeft: false };
+
 export const useStudent = (id: string) =>
   useLocal((db, photos) => studentDetail(db, id, photos), [id], 'This student');
 
 /** Search by name, admission number or a guardian's phone. Waits for something to search for. */
-export const useStudentSearch = (q: string) =>
+export const useStudentSearch = (q: string, options: { includeLeft: boolean } = NOT_LEFT) =>
   useLocal(
-    (db, photos) => (q === '' ? Promise.resolve(undefined) : searchStudents(db, q, photos)),
-    [q],
+    (db, photos) =>
+      q === '' ? Promise.resolve(undefined) : searchStudents(db, q, photos, options),
+    [q, options.includeLeft],
   );
 
 /** A whole class list (the largest class has well under 100 students). */
@@ -33,7 +39,7 @@ export const useClassStudents = (classId: string) =>
 /** A change to one student that answers with their updated profile. */
 function useStudentChange<Input>(
   path: (input: Input) => string,
-  method: 'POST' | 'PATCH',
+  method: 'POST' | 'PATCH' | 'PUT',
   body: (input: Input) => unknown,
 ) {
   return useSave(
@@ -89,4 +95,33 @@ export const useAddSibling = (studentId: string) =>
     () => `/students/${studentId}/siblings`,
     'POST',
     (sibling) => sibling,
+  );
+
+/** A new student, their class and first guardian, in one save. */
+export const useAddStudent = () =>
+  useStudentChange<z.input<typeof studentCreateSchema>>(
+    () => '/students',
+    'POST',
+    (student) => student,
+  );
+
+export const useSetClass = (studentId: string) =>
+  useStudentChange<ClassPlace>(
+    () => `/students/${studentId}/class`,
+    'PUT',
+    (place) => place,
+  );
+
+export const useMarkAsLeft = (studentId: string) =>
+  useStudentChange<StudentLeft>(
+    () => `/students/${studentId}/left`,
+    'POST',
+    (left) => left,
+  );
+
+export const useBringBack = (studentId: string) =>
+  useStudentChange<undefined>(
+    () => `/students/${studentId}/return`,
+    'POST',
+    () => undefined,
   );
